@@ -253,7 +253,7 @@ Figure~\ref{fig:techhub-floorplan} shows the uploaded TechHub floor plan used as
 \label{fig:techhub-floorplan}
 \end{figure}
 
-In this layout, denote the ESP32 anchors will be placed in the corners of the area, denote predetermined hidden-device test positions around the test area, and the gateway is the Laptop (Centralized Gateway) monitoring station. The signal sources in the experiment are the target device transmissions observed by the anchors. Because the target is stationary during each run, each point is tested through repeated capture windows rather than a continuous movement path.
+In this layout, the ESP32 Anchors stand on stands in a 2.4~m square inside a $4.8 \times 4.8$~m trial area, the hidden-device Test positions lie between and around them, and the Laptop (Centralized Gateway) serves as the monitoring station (Table~\ref{tab:trial-layout}). The signal sources in the experiment are the target device transmissions observed by the anchors. Because the target is stationary during each run, each point is tested through repeated capture windows rather than a continuous movement path.
 
 \subsection{Systems Analysis and Design}
 
@@ -272,50 +272,43 @@ The system must satisfy the following functional requirements:
     \item It must support repeated trials across multiple known target positions.
 \end{enumerate}
 
-Device distinction is performed before localization output is finalized. The gateway maintains an authorized-device list containing the identifiers and test roles of wanted devices. During each capture window, observed packets are grouped by available device identifier and timing behavior. If an observed source matches the authorized-device list, it is tagged as wanted; if it is not listed or is assigned as the hidden target for the trial, it is tagged as unwanted. When wanted and unwanted devices are in close proximity, the system distinguishes them by maintaining separate packet groups per identifier and by comparing their RSSI and CSI observations across anchors before assigning the localization result to the corresponding device group.
+Device distinction is performed before localization output is finalized, using the source address of every captured frame and an authorized-device list loaded for each trial.
 
+\paragraph{Device Tagging}
+Every Record carries the source MAC address of the frame it was captured from. The Gateway groups Records by capture window and source MAC address, so each device observed in a window is processed separately and the RSSI and CSI of two nearby devices are never pooled. Each group is then tagged against the authorized-device list for the trial: a file that lists each known device's MAC address, a label, and its role, wanted or unwanted. A listed MAC address takes its listed role; an unlisted MAC address takes the list's default role, unwanted, because a hidden device is by definition not on the authorized list. The hidden target of a trial is listed explicitly as unwanted, so its windows are labelled even though its address is known to the researchers. The role and label are written to every window record, and the localizers are run on the windows of the trial's unwanted target.
 
-\paragraph{Operational Device Classification Logic and Algorithmic Mapping}
-Early-stage device classification is performed at the Laptop (Centralized Gateway) before the heavier localization stages are executed. Its purpose is to reduce unnecessary computational overhead by filtering trusted or irrelevant traffic before invoking the Mixture Density Network (MDN), Differential Channel Frequency Response (D-CFR) processing, and Particle Filter refinement. The gateway therefore treats classification as a first-pass security and data-selection layer: every passive packet tuple is first assigned to a device group, then each group is evaluated according to authorization, cooperation, visibility, and stationarity before it is allowed to enter the localization pipeline.
-
-\textbf{Authorization status logic.} Authorization is evaluated through a direct database comparison between the observed device identifier and the authorized test inventory. Each ESP32 anchor forwards packet tuples in the form \((id,t,RSSI,CSI,anchor)\), where \(id\) refers to the best available device identifier extracted from the observed 802.11 frame metadata, such as source address, transmitter address, receiver address, or BSSID depending on frame type. The gateway normalizes the identifier string by converting it to a standard MAC-address format, removing delimiter differences, and attaching the observed role when the device is part of a controlled trial. It then queries the authorized inventory table containing fields such as device identifier, device role, assigned test status, and expected position. If the normalized identifier exists in the table and is marked as a permitted test source, the group is classified as wanted. If the identifier is absent, mismatched, randomized beyond the known inventory, or explicitly marked as the hidden target for the trial, the group is classified as unwanted. This rule prevents trusted devices from being passed unnecessarily into the hidden-target localization branch while preserving unknown or suspicious devices for further signal analysis.
-
-\textbf{Cooperation status logic.} Cooperation is not inferred from signal strength alone. The gateway evaluates whether the observed device appears to participate in normal network association or whether it is only observable through passive sniffing. A cooperative device is one whose frame behavior shows ordinary association evidence, such as consistent association or reassociation frames, known BSSID pairing, DHCP-related data activity where observable, or repeated communication with the authorized network infrastructure. A non-cooperative device is one that can be observed only through passive 802.11 traffic, such as control or management frame observations, without requiring the device to authenticate, associate, or respond to the ESP32 sniffer mesh. In the proposed system, the ESP32 nodes do not initiate a transmitter--receiver localization exchange with the target. They only monitor the selected channel and forward packet observations that are already present in the air. Therefore, ACK frames, probe responses, and other observable control or management frames are treated as passive evidence when present, not as handshakes generated by the localization system itself.
-
-\textbf{Visibility status logic.} Visibility is evaluated by checking whether the device exposes itself through ordinary Wi-Fi discovery behavior. A visible device is one that appears in active Wi-Fi listings through beacon frames, advertised SSID information, or stable association with a known access point. A hidden or low-visibility device is one that does not appear as a normal discoverable SSID or client entry but still produces observable RF traffic, such as probe behavior, response frames, control traffic, or short packet bursts captured by the ESP32 anchors. The gateway compares the observed identifier and frame pattern against the scan-visible device list collected during the trial setup. If the device appears in the authorized scan-visible list, it is treated as visible. If it is absent from ordinary Wi-Fi listings but continues to generate passive packet observations across anchors, it is flagged as hidden or low-visibility and retained for unwanted-device localization.
-
-\textbf{Stationarity verification logic.} Stationarity is evaluated using both smoothed RSSI stability and CSI-derived waveform stability across consecutive capture windows. For a device group \(g\), the gateway forms a sequence of synchronized windows \(W_1,W_2,\ldots,W_n\). For each anchor, it computes the RSSI variance
-\[
-\sigma^2_{RSSI,g}=\frac{1}{n-1}\sum_{i=1}^{n}(RSSI_{g,i}-\overline{RSSI}_g)^2.
-\]
-A device is treated as stationary when the RSSI variance remains below the calibrated indoor threshold for the room and the D-CFR waveform remains highly correlated across adjacent windows. The D-CFR stability test compares \(\Delta H_g(W_i)\) and \(\Delta H_g(W_{i+1})\), where \(\Delta H\) represents the adjacent-subcarrier difference pattern derived from CSI amplitude values. If the average cross-window correlation remains above the calibrated threshold and packet timing does not show movement-like bursts across anchors, the device is labeled stationary. If RSSI variance rises sharply, D-CFR correlation drops, and dominant anchor observations shift repeatedly across windows, the device is treated as transient or mobile, such as a moving phone or temporary hotspot.
+\paragraph{Cooperation, Visibility, and Stationarity}
+These attributes are recorded rather than inferred. The ESP32 Anchors record the source MAC address, RSSI, and CSI of each frame, but not its frame type, association state, or SSID, so the Gateway cannot determine from the captured data whether a device is associated with a network or appears in ordinary Wi-Fi scans. Instead, each entry of the authorized-device list carries a cooperation attribute (cooperative or non-cooperative) and a visibility attribute (visible or hidden), set by the researchers according to the device's role in the trial. In every trial of this study the target is the ESP32 Beacon, which never associates with the trial network or with any Anchor and is observed only through the frames it transmits; it is therefore non-cooperative by construction. Stationarity is likewise a property of the test protocol: the target is placed at a fixed position for the whole of each trial. Table~\ref{tab:classification-logic} summarizes each attribute and how it is obtained.
 
 \begin{table*}[!t]
-\caption{Operational Classification Parameters Applied at the Laptop Gateway}
+\caption{Device attributes recorded at the Laptop Gateway}
 \label{tab:classification-logic}
 \centering
 \footnotesize
-\renewcommand{\arraystretch}{1.25}
-\begin{tabular}{|p{0.16\textwidth}|p{0.23\textwidth}|p{0.26\textwidth}|p{0.25\textwidth}|}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{0.13\textwidth}|>{\raggedright\arraybackslash}p{0.24\textwidth}|>{\raggedright\arraybackslash}p{0.26\textwidth}|>{\raggedright\arraybackslash}p{0.25\textwidth}|}
 \hline
-\textbf{Classification parameter} & \textbf{Gateway input} & \textbf{Evaluation metric or rule} & \textbf{Resulting device state} \\
+\textbf{Attribute} & \textbf{Source} & \textbf{Rule} & \textbf{Use} \\
 \hline
-Authorization & Normalized MAC-like identifier, transmitter/source/BSSID fields, authorized inventory database, assigned trial role & Exact string match against the authorized inventory; mismatch, absence, or hidden-target assignment triggers unwanted status & Wanted if listed and permitted; unwanted if unlisted, mismatched, randomized, or assigned as hidden target \\
+Identity & Source MAC address of each Record & Records grouped per capture window and MAC address & Keeps nearby devices' observations separate \\
 \hline
-Cooperation & Association behavior, observable management/control frames, BSSID pairing, repeated network participation evidence & Association or reassociation evidence indicates cooperation; passive-only observations without active participation in the sniffer mesh indicate non-cooperation & Cooperative if normally associated or actively participating; non-cooperative if only passively observable \\
+Role & Authorized-device list & Listed role; an unlisted address is unwanted & Selects the target windows to localize \\
 \hline
-Visibility & Beacon/SSID observations, scan-visible device list, probe and response behavior, passive packet presence & Appears in ordinary Wi-Fi listings or advertised SSID records for visible status; absent from listings but present in passive observations for hidden status & Visible if discoverable through normal Wi-Fi scan behavior; hidden or low-visibility if absent from listings but RF-observable \\
+Cooperation & Authorized-device list, set by the researchers & Fixed for each trial by the device's test role & Recorded with the results; the Beacon is non-cooperative by design \\
 \hline
-Stationarity & Windowed RSSI, CSI amplitude subcarriers, D-CFR waveform, anchor-wise timing and packet counts & Low RSSI variance plus high D-CFR cross-window correlation indicates a static source; high variance, low correlation, and shifting dominant anchors indicate movement & Stationary if stable across windows; transient or mobile if signal and channel patterns shift beyond calibrated thresholds \\
+Visibility & Authorized-device list, set by the researchers & Fixed for each trial by the device's test role & Recorded with the results \\
 \hline
-Localization eligibility & Combined class labels and packet sufficiency indicators & Only unwanted, non-cooperative, hidden or low-visibility, stationary groups with enough packet observations are forwarded to MDN and Particle Filter processing & Eligible hidden target, trusted non-target, insufficient-data group, or transient non-target \\
+Stationarity & Test protocol & Target held at one position for the whole trial & Recorded with the results \\
+\hline
+Sufficiency & Anchor coverage in each window & At least three Anchors hold a Record of the device & Insufficient windows are not localized \\
 \hline
 \end{tabular}
 \end{table*}
 
-\textbf{Multi-device isolation protocol.} Close physical proximity does not automatically merge two devices into one localization target. The gateway prevents signal blending through a separate packet-grouping procedure before RSSI and CSI features are fused. First, every incoming tuple is appended to a per-identifier queue keyed by normalized identifier and anchor. Second, each queue is divided into short synchronized capture windows so that observations from different anchors correspond to the same time interval. Third, the gateway rejects mixed windows in which two identifiers alternate too quickly or where packet identifiers are missing beyond the configured confidence rule. Fourth, RSSI and CSI summaries are computed per identifier, not per room-wide packet pool. Fifth, when a wanted and unwanted device are adjacent, the wanted device group is filtered out after authorization matching, while the unwanted group remains eligible for localization if it satisfies the non-cooperative, hidden or low-visibility, and stationary checks. Finally, the coordinate estimate is written back to the same device-group key used during classification, ensuring that the final localization output is assigned to the correct source rather than to the strongest nearby transmitter.
+\paragraph{Limitations of Device Tagging}
+Tagging by MAC address has two limitations. First, a device that randomizes its MAC address appears as several unlisted devices, each tagged unwanted; linking these addresses to one device would require frame-level fingerprinting, which is outside the scope of this study. Second, inferring cooperation and visibility automatically would require firmware that records each frame's type and association fields. Both, together with the localization of several devices transmitting at the same time, are recommended as future work (Section~\ref{sec:conclusion}).
 
-The output of each valid capture window is therefore not limited to a coordinate estimate. Each output record contains the device category, the estimated coordinate, the localization mode used, packet sufficiency indicators, latency, and evaluation metrics needed for comparison. The final study output consists of comparative performance tables and logged localization results for the baseline and proposed systems under identical test conditions.
+The output of each valid capture window is therefore not limited to a coordinate estimate. Each output record contains the device's MAC address, label, and role, the estimated coordinate, the localization mode used, packet sufficiency indicators, latency, and evaluation metrics needed for comparison. The final study output consists of comparative performance tables and logged localization results for the baseline and proposed systems under identical test conditions.
 
 \subsubsection{Non-Functional Requirements}
 
@@ -392,15 +385,13 @@ Controlled testing conditions will include:
 \begin{enumerate}
     \item repeated trials at each fixed target position;
     \item trials under normal classroom clutter;
-    \item trials near reflective or obstructed areas;
-    \item trials with reduced anchor availability; and
-    \item trials in which CSI quality becomes insufficient, to test fallback behavior in the proposed system.
-    \item trials with wanted and unwanted devices placed at separate and close-proximity positions.
+    \item trials near reflective or obstructed areas, including paired trials at the same position with and without an obstacle (a metal cubicle frame, a cloth partition, or a person) between the target and one Anchor; and
+    \item trials with reduced anchor availability.
 \end{enumerate}
 
-Both systems will be evaluated using the same anchor arrangement, target positions, observation duration, and ground-truth references. This controlled design ensures fair and measurable comparison.
+Both systems will be evaluated using the same anchor arrangement, target positions, observation duration, and ground-truth references. This controlled design ensures fair and measurable comparison. The proposed system's fallback behavior is not tested in a separate trial: windows in which fewer than three Anchors provide usable CSI occur naturally at positions farther from the Anchors and under Anchor loss, and the fallback rate is reported for every trial.
 
-Device detection and identification will be evaluated as part of the same controlled testing process. The test cases will include: one wanted device only, one unwanted hidden device only, simultaneous wanted and unwanted devices, and close-proximity placement where both devices transmit within the same observation period. For each case, the gateway will compare observed device identifiers against the authorized-device list, separate packet groups by identifier and capture window, and assign each group a wanted or unwanted classification label before localization results are logged. Classification parameters will include authorization status, cooperation status, visibility status, and stationarity during the trial. Thus, a device may be classified as wanted-cooperative, wanted-non-cooperative, unwanted-visible, or unwanted-hidden depending on the test role assigned before the run.
+Device tagging will be checked in every trial. The Beacon is listed as the trial's unwanted target and any researcher devices present are listed as wanted; the gateway's window records are then checked to confirm that every window of the target carries the unwanted tag and that listed devices carry their listed roles. Localizing several devices that transmit at the same time, including wanted and unwanted devices in close proximity, is outside the scope of this study and is recommended as future work.
 
 \subsubsection{Real-World (IRL) Testing}
 
@@ -421,11 +412,11 @@ The IRL testing procedure will follow the steps below.
     \textit{Expected Outcomes:} The system should produce a baseline record of ambient packet activity and noise conditions that can later be used to interpret changes observed during localization trials. \\
     \textit{Metrics and Validation:} Background packet rate, signal variability, observation gaps, and any anomalous interference events will be logged. These records will serve as a reference for determining whether later localization failures are caused by environmental noise rather than by algorithmic error.
 
-    \item \textbf{Step 2A: Device Detection and Classification Trial} \\
-    \textit{Purpose:} To verify that the system can distinguish wanted and unwanted devices before localization performance is interpreted. \\
-    \textit{Procedure:} The authorized-device list will be loaded into the gateway before each run. Wanted devices, unwanted devices, and close-proximity wanted--unwanted pairs will then be observed across repeated capture windows. The gateway will classify each observed device group according to authorization status, cooperation status, visibility status, and stationarity. \\
-    \textit{Expected Outcomes:} Wanted devices should be tagged as authorized sources, while hidden or unregistered sources should be tagged as unwanted targets for localization. Close-proximity devices should remain separated by identifier and capture-window grouping before their location estimates are computed. \\
-    \textit{Metrics and Validation:} Classification accuracy, false wanted rate, false unwanted rate, missed detection rate, and correct device-to-location assignment rate will be recorded. Validation will require that classification labels and localization outputs correspond to the correct device group.
+    \item \textbf{Step 2A: Device Tagging Check} \\
+    \textit{Purpose:} To verify that the target's windows are tagged correctly before localization performance is interpreted. \\
+    \textit{Procedure:} The authorized-device list will be loaded into the gateway before each run, with the Beacon listed as the unwanted target and researcher devices listed as wanted. The tags written to the window records will be compared with the list. \\
+    \textit{Expected Outcomes:} Every window of the Beacon should carry the unwanted tag, listed devices should carry their listed roles, and unlisted ambient devices should default to unwanted. \\
+    \textit{Metrics and Validation:} The share of target windows with the correct tag and the share of listed devices tagged with their listed role will be recorded. Validation requires both to be 100\%, since tagging is an exact match on the MAC address.
 
     \item \textbf{Step 3: Real-Position Localization Trials} \\
     \textit{Purpose:} To evaluate localization accuracy under realistic deployment conditions using actual hidden-device placements. \\

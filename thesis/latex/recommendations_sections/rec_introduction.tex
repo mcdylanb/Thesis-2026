@@ -44,7 +44,7 @@ The primary goal of this research is to develop and evaluate a hybrid RSSI-CSI l
 To achieve this goal, the following objectives must be met:
 \begin{enumerate}
     \item \textbf{Characterization of Extreme Multipath:} To analyze and quantify the impact of signal shadowing and destructive interference on RSSI and CSI stability within a semi-structured classroom environment at the University of San Carlos.
-    \item \textbf{Design of an Adaptive Hybrid Filter:} To develop a mathematical fusion algorithm that dynamically weighs Received Signal Strength Indicator (RSSI) for coarse range estimation and Channel State Information (CSI) sub-carrier amplitudes for fine-grained spatial fingerprinting.
+    \item \textbf{Design of an Adaptive Hybrid Filter:} To develop a two-stage localization algorithm that assigns separate roles to the two signals: the Received Signal Strength Indicator (RSSI) bounds a coarse zone, and Channel State Information (CSI) sub-carrier amplitudes refine the estimate within that zone, with a fallback to the coarse estimate when CSI is insufficient.
     \item \textbf{Implementation of a Passive Sniffer Mesh:} To architect a distributed network of stationary ESP32 edge nodes that can capture and transmit Physical Layer (PHY) data to a centralized laptop gateway without requiring active device handshaking.
     \item \textbf{Comparative Performance Evaluation:} To validate the proposed hybrid approach by benchmarking its Mean Absolute Error (MAE) and signal stability against a literature-grounded direct RSSI+CSI baseline in a cluttered indoor testbed.
 \end{enumerate}

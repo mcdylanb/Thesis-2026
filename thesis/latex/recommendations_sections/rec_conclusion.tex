@@ -38,6 +38,7 @@ In simulation parameterized by the TechHub measurements, separating the roles of
 \begin{enumerate}
     \setcounter{enumi}{7}
     \item \textbf{Multiple simultaneous devices.} Evaluate the classification and localization of wanted and unwanted devices transmitting at the same time and in close proximity.
+    \item \textbf{Frame-level device identification.} Record each frame's type and association fields in the Anchor firmware, so that cooperation and visibility can be inferred from the data rather than set in the authorized-device list, and so that devices that randomize their MAC address can be linked across addresses.
     \item \textbf{Live operation.} Run the localization pipeline on the live stream with an operator display, building on the measured 1~ms processing time per window.
     \item \textbf{Larger and multi-room environments.} Repeat the evaluation in larger rooms and across walls, where the path-loss exponent and shadowing will differ from the values measured in the TechHub.
 \end{enumerate}

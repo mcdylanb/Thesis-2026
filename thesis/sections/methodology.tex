@@ -274,6 +274,20 @@ Device distinction is performed before localization output is finalized. The gat
 
 The output of each valid capture window is therefore not limited to a coordinate estimate. Each output record contains the device category, the estimated coordinate, the localization mode used, packet sufficiency indicators, latency, and evaluation metrics needed for comparison. The final study output consists of comparative performance tables and logged localization results for the baseline and proposed systems under identical test conditions.
 
+\subsubsection{Operational Device Classification Logic and Algorithmic Mapping}
+
+Early-stage device classification is performed at the Laptop (Centralized Gateway) before the heavier localization stages are executed. Its purpose is to reduce unnecessary computational overhead by filtering trusted or irrelevant traffic before invoking the Mixture Density Network (MDN), Differential Channel Frequency Response (D-CFR) processing, and Particle Filter refinement. The gateway therefore treats classification as a first-pass security and data-selection layer: every passive packet tuple is first assigned to a device group, then each group is evaluated according to authorization, cooperation, visibility, and stationarity before it is allowed to enter the localization pipeline.
+
+\begin{itemize}
+    \item \textbf{Authorization:} wanted devices are identified through a match with the authorized inventory and assigned trial role, while unlisted, mismatched, randomized, or assigned hidden targets are treated as unwanted.
+    \item \textbf{Cooperation:} cooperative devices show ordinary association or reassociation behavior, while non-cooperative devices are only passively observable and do not actively participate with the sniffer mesh.
+    \item \textbf{Visibility:} visible devices appear in ordinary Wi-Fi listings, beacon/SSID records, or stable association records, while hidden or low-visibility devices are absent from normal listings but remain RF-observable through passive packet observations.
+    \item \textbf{Stationarity:} stationary devices maintain low RSSI variance and high D-CFR cross-window correlation, while transient or mobile devices show high variance, low correlation, and shifting dominant anchor observations.
+    \item \textbf{Localization eligibility:} only unwanted, non-cooperative, hidden or low-visibility, stationary groups with sufficient packet observations are forwarded to MDN and Particle Filter processing.
+\end{itemize}
+
+\textbf{Multi-device isolation protocol.} Close physical proximity does not automatically merge two devices into one localization target. The gateway prevents signal blending through a separate packet-grouping procedure before RSSI and CSI features are fused. First, every incoming tuple is appended to a per-identifier queue keyed by normalized identifier and anchor. Second, each queue is divided into short synchronized capture windows so that observations from different anchors correspond to the same time interval. Third, the gateway rejects mixed windows in which two identifiers alternate too quickly or where packet identifiers are missing beyond the configured confidence rule. Fourth, RSSI and CSI summaries are computed per identifier, not per room-wide packet pool. Fifth, when a wanted and unwanted device are adjacent, the wanted device group is filtered out after authorization matching, while the unwanted group remains eligible for localization if it satisfies the non-cooperative, hidden or low-visibility, and stationary checks. Finally, the coordinate estimate is written back to the same device-group key used during classification, ensuring that the final localization output is assigned to the correct source rather than to the strongest nearby transmitter.
+
 \subsubsection{Non-Functional Requirements}
 
 The system must also satisfy the following non-functional requirements:

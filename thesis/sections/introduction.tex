@@ -29,10 +29,11 @@ For consistency in the implementation and evaluation of this study, the followin
     \item \textbf{Hidden IoT device:} a Wi-Fi-enabled device treated as the localization target because it is not registered as part of the authorized test inventory and is placed at a stationary position during each trial.
     \item \textbf{Wanted device:} a device whose identifier, test role, or assigned position is known to the operator before the capture window begins.
     \item \textbf{Unwanted device:} a device whose presence is not part of the authorized test inventory and is therefore flagged as a target for detection, classification, and localization.
-    \item \textbf{Non-cooperative device:} a device that is localized through passively captured wireless observations without requiring association, authentication, or active participation with the sniffer mesh.
+    \item \textbf{Non-cooperative device:} a device designed or configured to avoid easy discovery through normal Wi-Fi listings, association records, or active network scans; in this study, it is localized through passively captured wireless observations without requiring association, authentication, or active participation with the sniffer mesh.
     \item \textbf{RSSI:} the received signal strength value captured by an ESP32 anchor for each observed packet and used as a coarse indicator of proximity.
     \item \textbf{CSI:} the channel state information amplitude pattern captured from Wi-Fi packets and used as a fine-grained indicator of channel behavior under multipath.
     \item \textbf{Localization output:} the estimated coordinate, classification label, and performance log generated for each valid capture window.
+    \item \textbf{Cluttered indoor environment:} a room or enclosed space filled with irregular objects, furniture, walls, equipment, and other reflective or obstructive materials that make accurate localization difficult by producing RF reflections, shadowing, and ``RF hall of mirrors'' effects.
 \end{itemize}
 
 \subsection{Goals and Objectives}

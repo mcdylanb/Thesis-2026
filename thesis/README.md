@@ -8,10 +8,11 @@ latexmk -pdf main.tex
 
 `latexmk` ships with MacTeX / BasicTeX (macOS) and MiKTeX / TeX Live (Windows).
 
-The figures in `prism-uploads/` are in git. The appendix also embeds
-`prism-uploads/acceptance.pdf` and `prism-uploads/counsels.pdf` (signed forms
-and adviser records). They are gitignored because the repo is public, so copy
-them in by hand before building.
+Everything the PDF build needs is in `prism-uploads/`. The appendix forms
+(`acceptance.pdf`, `counsels.pdf`) are committed with their signatures
+blacked out because the repo is public. For the printed copy, keep the signed
+scans next to them as `acceptance.signed.pdf` / `counsels.signed.pdf`
+(gitignored) and swap them in.
 
 The text was last synced from the Prism project's revised manuscript
 (`rec_manu_main.tex`) on 2026-12-01. Prism is retired; edit here. The panel's

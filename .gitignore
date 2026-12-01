@@ -41,5 +41,6 @@ graphify-out/.graphify_python
 graphify-out/.graphify_root
 graphify-out/cost.json
 
-# Signed forms and adviser records embedded by the appendix: kept local, the repo is public
-thesis/prism-uploads/*.pdf
+# Signed originals of the appendix forms stay local (public repo); git tracks the
+# signature-redacted copies, prism-uploads/acceptance.pdf and counsels.pdf
+thesis/prism-uploads/*.signed.pdf

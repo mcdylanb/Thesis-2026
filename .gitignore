@@ -40,3 +40,6 @@ graphify-out/cache/
 graphify-out/.graphify_python
 graphify-out/.graphify_root
 graphify-out/cost.json
+
+# Signed forms and adviser records embedded by the appendix: kept local, the repo is public
+thesis/prism-uploads/*.pdf

@@ -10,11 +10,11 @@ The study uses an Input--Process--Output (IPO) framework to represent both syste
 
 \subsubsection{Baseline System IPO}
 
-The baseline system is based on the signal-fusion direction described in the related literature, particularly the RSSI--CSI localization perspective discussed by Yang et al.\ (2013) and the CSI feature-fusion approach reported by Li et al.\ (2024) \cite{yang2013rssi2csi,li2024efficient}. Since the exact algorithmic steps are not fully enumerated in Chapter 2, the baseline is reconstructed as a realistic and literature-consistent RSSI+CSI localization pipeline in which both signal types are collected, preprocessed, fused, and used directly for position estimation. The conceptual structure of the baseline system is shown in Fig.~\ref{fig:baseline-ipo}.
+The baseline system is based on the signal-fusion direction described in the related literature, particularly the RSSI--CSI localization perspective discussed by Yang et al.\ (2013) and the CSI feature-fusion approach reported by Li et al.\ (2024) \cite{yang2013rssi2csi,li2024efficient}.  Since the exact algorithmic steps are not fully enumerated in Chapter 2, the baseline is reconstructed as a realistic and literature-consistent RSSI+CSI localization pipeline in which both signal types are collected, preprocessed, fused, and used directly for position estimation. The conceptual structure of the baseline system is shown in Fig.~\ref{fig:baseline-ipo}.
 
 The baseline IPO is therefore different from the proposed IPO at the process level rather than at the input level. Both systems receive passive RSSI and CSI observations from the same ESP32 anchors, but the baseline treats the fused feature set as one direct input to a final position estimator. The proposed system separates the functional role of each signal type by using RSSI to constrain the candidate area before CSI is applied for final refinement. This distinction is necessary because the related studies establish the usefulness of RSSI, CSI, and feature fusion, but they do not enumerate an implementation sequence identical to the present experimental setup.
 
-\begin{figure}[htbp]
+\begin{figure}[!t]
 \centering
 \includegraphics[width=\columnwidth]{prism-uploads/fig1-thesis.png}
 \caption{Baseline IPO for the direct RSSI+CSI localization pipeline from related literature.}
@@ -25,7 +25,7 @@ The baseline IPO is therefore different from the proposed IPO at the process lev
 
 The proposed system uses the same general input sources but modifies the processing logic. Rather than fusing RSSI and CSI in a single direct localization stage, the proposed system assigns them distinct roles in a sequential two-stage process. RSSI is captured first and smoothed to produce an estimated area through low-cost coarse spatial filtering. CSI is then captured and refined only within that reduced candidate region to produce the final estimated asset position. This directly addresses the research gap identified in Chapter 2, where hybrid approaches are discussed but not always operationalized as a staged decision framework under low-cost deployment constraints \cite{li2024efficient,mottakin2024swiloc,reyes2025temporal}. The conceptual structure of the proposed system is shown in Fig.~\ref{fig:proposed-ipo}.
 
-\begin{figure}[htbp]
+\begin{figure}[!t]
 \centering
 \includegraphics[width=0.9\columnwidth,height=0.72\textheight,keepaspectratio]{prism-uploads/IPO proposed framework-manuscript.png}
 \caption{Proposed IPO for the sequential RSSI-to-CSI localization pipeline.}
@@ -73,7 +73,7 @@ Once the data is collected by the gateway, the remaining records are grouped int
 
 Figure~\ref{fig:baseline-flow} summarizes this baseline direct RSSI+CSI localization workflow. As visualized, the fused feature vector is used directly for localization, without separating coarse and fine inference stages. The gateway then returns an estimated position for the hidden device and records timing and reliability information for later comparison.
 
-\begin{figure}[htbp]
+\begin{figure}[!t]
 \centering
 \includegraphics[width=\columnwidth,height=0.70\textheight,keepaspectratio]{prism-uploads/fig3-thesis.png}
 \caption{Baseline flowchart for the direct RSSI+CSI localization pipeline from related literature.}
@@ -138,7 +138,7 @@ Algorithm 2 outlines the proposed hybrid workflow, demonstrating the logic fallb
 
 Figure~\ref{fig:ipo_proposed} presents the visual flowchart for the coarse-to-fine hybrid workflow. A critical deficiency in existing ``blackbox'' localization models is the direct fusion of RSSI and CSI into a single mathematical operation. RSSI is notoriously susceptible to environmental changes (e.g., physical obstructions or variable device heights), which cause sudden power drops. When clean CSI data is fused with noisy RSSI data, the noise often pollutes the overall precision \cite{ju2025hidden}. 
 
-\begin{figure}[htbp]
+\begin{figure}[!t]
 \centering
 \begin{tikzpicture}[
     node distance=1.5cm and 2cm,
@@ -244,7 +244,7 @@ The experimental environment is the selected TechHub classroom or laboratory tes
 
 Figure~\ref{fig:techhub-floorplan} shows the uploaded TechHub floor plan used as the experimental layout reference.
 
-\begin{figure}[htbp]
+\begin{figure}[!t]
 \centering
 \includegraphics[width=\columnwidth]{prism-uploads/techhub.jpeg}
 \caption{Uploaded TechHub floor plan used as the experimental layout reference for anchor placement, gateway location, and target test positions.}
@@ -272,21 +272,48 @@ The system must satisfy the following functional requirements:
 
 Device distinction is performed before localization output is finalized. The gateway maintains an authorized-device list containing the identifiers and test roles of wanted devices. During each capture window, observed packets are grouped by available device identifier and timing behavior. If an observed source matches the authorized-device list, it is tagged as wanted; if it is not listed or is assigned as the hidden target for the trial, it is tagged as unwanted. When wanted and unwanted devices are in close proximity, the system distinguishes them by maintaining separate packet groups per identifier and by comparing their RSSI and CSI observations across anchors before assigning the localization result to the corresponding device group.
 
-The output of each valid capture window is therefore not limited to a coordinate estimate. Each output record contains the device category, the estimated coordinate, the localization mode used, packet sufficiency indicators, latency, and evaluation metrics needed for comparison. The final study output consists of comparative performance tables and logged localization results for the baseline and proposed systems under identical test conditions.
 
-\subsubsection{Operational Device Classification Logic and Algorithmic Mapping}
-
+\paragraph{Operational Device Classification Logic and Algorithmic Mapping}
 Early-stage device classification is performed at the Laptop (Centralized Gateway) before the heavier localization stages are executed. Its purpose is to reduce unnecessary computational overhead by filtering trusted or irrelevant traffic before invoking the Mixture Density Network (MDN), Differential Channel Frequency Response (D-CFR) processing, and Particle Filter refinement. The gateway therefore treats classification as a first-pass security and data-selection layer: every passive packet tuple is first assigned to a device group, then each group is evaluated according to authorization, cooperation, visibility, and stationarity before it is allowed to enter the localization pipeline.
 
-\begin{itemize}
-    \item \textbf{Authorization:} wanted devices are identified through a match with the authorized inventory and assigned trial role, while unlisted, mismatched, randomized, or assigned hidden targets are treated as unwanted.
-    \item \textbf{Cooperation:} cooperative devices show ordinary association or reassociation behavior, while non-cooperative devices are only passively observable and do not actively participate with the sniffer mesh.
-    \item \textbf{Visibility:} visible devices appear in ordinary Wi-Fi listings, beacon/SSID records, or stable association records, while hidden or low-visibility devices are absent from normal listings but remain RF-observable through passive packet observations.
-    \item \textbf{Stationarity:} stationary devices maintain low RSSI variance and high D-CFR cross-window correlation, while transient or mobile devices show high variance, low correlation, and shifting dominant anchor observations.
-    \item \textbf{Localization eligibility:} only unwanted, non-cooperative, hidden or low-visibility, stationary groups with sufficient packet observations are forwarded to MDN and Particle Filter processing.
-\end{itemize}
+\textbf{Authorization status logic.} Authorization is evaluated through a direct database comparison between the observed device identifier and the authorized test inventory. Each ESP32 anchor forwards packet tuples in the form \((id,t,RSSI,CSI,anchor)\), where \(id\) refers to the best available device identifier extracted from the observed 802.11 frame metadata, such as source address, transmitter address, receiver address, or BSSID depending on frame type. The gateway normalizes the identifier string by converting it to a standard MAC-address format, removing delimiter differences, and attaching the observed role when the device is part of a controlled trial. It then queries the authorized inventory table containing fields such as device identifier, device role, assigned test status, and expected position. If the normalized identifier exists in the table and is marked as a permitted test source, the group is classified as wanted. If the identifier is absent, mismatched, randomized beyond the known inventory, or explicitly marked as the hidden target for the trial, the group is classified as unwanted. This rule prevents trusted devices from being passed unnecessarily into the hidden-target localization branch while preserving unknown or suspicious devices for further signal analysis.
+
+\textbf{Cooperation status logic.} Cooperation is not inferred from signal strength alone. The gateway evaluates whether the observed device appears to participate in normal network association or whether it is only observable through passive sniffing. A cooperative device is one whose frame behavior shows ordinary association evidence, such as consistent association or reassociation frames, known BSSID pairing, DHCP-related data activity where observable, or repeated communication with the authorized network infrastructure. A non-cooperative device is one that can be observed only through passive 802.11 traffic, such as control or management frame observations, without requiring the device to authenticate, associate, or respond to the ESP32 sniffer mesh. In the proposed system, the ESP32 nodes do not initiate a transmitter--receiver localization exchange with the target. They only monitor the selected channel and forward packet observations that are already present in the air. Therefore, ACK frames, probe responses, and other observable control or management frames are treated as passive evidence when present, not as handshakes generated by the localization system itself.
+
+\textbf{Visibility status logic.} Visibility is evaluated by checking whether the device exposes itself through ordinary Wi-Fi discovery behavior. A visible device is one that appears in active Wi-Fi listings through beacon frames, advertised SSID information, or stable association with a known access point. A hidden or low-visibility device is one that does not appear as a normal discoverable SSID or client entry but still produces observable RF traffic, such as probe behavior, response frames, control traffic, or short packet bursts captured by the ESP32 anchors. The gateway compares the observed identifier and frame pattern against the scan-visible device list collected during the trial setup. If the device appears in the authorized scan-visible list, it is treated as visible. If it is absent from ordinary Wi-Fi listings but continues to generate passive packet observations across anchors, it is flagged as hidden or low-visibility and retained for unwanted-device localization.
+
+\textbf{Stationarity verification logic.} Stationarity is evaluated using both smoothed RSSI stability and CSI-derived waveform stability across consecutive capture windows. For a device group \(g\), the gateway forms a sequence of synchronized windows \(W_1,W_2,\ldots,W_n\). For each anchor, it computes the RSSI variance
+\[
+\sigma^2_{RSSI,g}=\frac{1}{n-1}\sum_{i=1}^{n}(RSSI_{g,i}-\overline{RSSI}_g)^2.
+\]
+A device is treated as stationary when the RSSI variance remains below the calibrated indoor threshold for the room and the D-CFR waveform remains highly correlated across adjacent windows. The D-CFR stability test compares \(\Delta H_g(W_i)\) and \(\Delta H_g(W_{i+1})\), where \(\Delta H\) represents the adjacent-subcarrier difference pattern derived from CSI amplitude values. If the average cross-window correlation remains above the calibrated threshold and packet timing does not show movement-like bursts across anchors, the device is labeled stationary. If RSSI variance rises sharply, D-CFR correlation drops, and dominant anchor observations shift repeatedly across windows, the device is treated as transient or mobile, such as a moving phone or temporary hotspot.
+
+\begin{table*}[!t]
+\caption{Operational Classification Parameters Applied at the Laptop Gateway}
+\label{tab:classification-logic}
+\centering
+\footnotesize
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{|p{0.16\textwidth}|p{0.23\textwidth}|p{0.26\textwidth}|p{0.25\textwidth}|}
+\hline
+\textbf{Classification parameter} & \textbf{Gateway input} & \textbf{Evaluation metric or rule} & \textbf{Resulting device state} \\
+\hline
+Authorization & Normalized MAC-like identifier, transmitter/source/BSSID fields, authorized inventory database, assigned trial role & Exact string match against the authorized inventory; mismatch, absence, or hidden-target assignment triggers unwanted status & Wanted if listed and permitted; unwanted if unlisted, mismatched, randomized, or assigned as hidden target \\
+\hline
+Cooperation & Association behavior, observable management/control frames, BSSID pairing, repeated network participation evidence & Association or reassociation evidence indicates cooperation; passive-only observations without active participation in the sniffer mesh indicate non-cooperation & Cooperative if normally associated or actively participating; non-cooperative if only passively observable \\
+\hline
+Visibility & Beacon/SSID observations, scan-visible device list, probe and response behavior, passive packet presence & Appears in ordinary Wi-Fi listings or advertised SSID records for visible status; absent from listings but present in passive observations for hidden status & Visible if discoverable through normal Wi-Fi scan behavior; hidden or low-visibility if absent from listings but RF-observable \\
+\hline
+Stationarity & Windowed RSSI, CSI amplitude subcarriers, D-CFR waveform, anchor-wise timing and packet counts & Low RSSI variance plus high D-CFR cross-window correlation indicates a static source; high variance, low correlation, and shifting dominant anchors indicate movement & Stationary if stable across windows; transient or mobile if signal and channel patterns shift beyond calibrated thresholds \\
+\hline
+Localization eligibility & Combined class labels and packet sufficiency indicators & Only unwanted, non-cooperative, hidden or low-visibility, stationary groups with enough packet observations are forwarded to MDN and Particle Filter processing & Eligible hidden target, trusted non-target, insufficient-data group, or transient non-target \\
+\hline
+\end{tabular}
+\end{table*}
 
 \textbf{Multi-device isolation protocol.} Close physical proximity does not automatically merge two devices into one localization target. The gateway prevents signal blending through a separate packet-grouping procedure before RSSI and CSI features are fused. First, every incoming tuple is appended to a per-identifier queue keyed by normalized identifier and anchor. Second, each queue is divided into short synchronized capture windows so that observations from different anchors correspond to the same time interval. Third, the gateway rejects mixed windows in which two identifiers alternate too quickly or where packet identifiers are missing beyond the configured confidence rule. Fourth, RSSI and CSI summaries are computed per identifier, not per room-wide packet pool. Fifth, when a wanted and unwanted device are adjacent, the wanted device group is filtered out after authorization matching, while the unwanted group remains eligible for localization if it satisfies the non-cooperative, hidden or low-visibility, and stationary checks. Finally, the coordinate estimate is written back to the same device-group key used during classification, ensuring that the final localization output is assigned to the correct source rather than to the strongest nearby transmitter.
+
+The output of each valid capture window is therefore not limited to a coordinate estimate. Each output record contains the device category, the estimated coordinate, the localization mode used, packet sufficiency indicators, latency, and evaluation metrics needed for comparison. The final study output consists of comparative performance tables and logged localization results for the baseline and proposed systems under identical test conditions.
 
 \subsubsection{Non-Functional Requirements}
 

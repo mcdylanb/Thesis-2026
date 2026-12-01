@@ -1,0 +1,73 @@
+\documentclass[conference]{IEEEtran}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{cite}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric, arrows, positioning, fit, calc}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{textcomp}
+\usepackage{xurl}
+\usepackage{pdfpages}
+\usepackage{tikz}
+\usepackage{pdflscape}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,shapes.misc,fit,backgrounds}
+\usepackage{float}
+\usepackage{array}
+\usepackage[font=footnotesize,labelfont=bf]{caption}
+\captionsetup[table]{position=top}
+\captionsetup[figure]{position=bottom}
+
+\tikzset{
+  block/.style={rectangle, draw, rounded corners, align=center, minimum height=1.2cm, minimum width=3.2cm},
+  process/.style={rectangle, draw, align=center, minimum height=1.0cm, minimum width=3.3cm},
+  io/.style={trapezium, trapezium left angle=75, trapezium right angle=105, draw, align=center, minimum height=1.0cm, minimum width=3.3cm},
+  decision/.style={diamond, draw, aspect=2.0, align=center, inner sep=1pt},
+  data/.style={cylinder, draw, shape border rotate=90, aspect=0.25, align=center, minimum height=1.1cm, minimum width=2.0cm},
+  line/.style={-{Latex[length=2.2mm,width=2.2mm]}, thick},
+  dashedline/.style={-{Latex[length=2mm,width=2mm]}, dashed}
+}
+
+\title{Comparative Analysis of RSSI--CSI Localization of Hidden IoT Devices in Cluttered Indoor Environments}
+
+\author{
+    \IEEEauthorblockN{Mac Dylan Philippe M. Balagtas$^{[1]}$, Niño Angelo U. Balagtas$^{[1]}$, Alec Xavier B. Que Esteves$^{[1]}$, \\ Dr. Luis Gerardo Jr. S. Cañete$^{[2]}$, Dr. Philip Virgil B. Astillo$^{[2]}$}
+    \IEEEauthorblockA{\textit{$^{[1]}$Undergraduate Student, Department of Computer Engineering, University of San Carlos, Talamban, Cebu City, Philippines}}
+    \IEEEauthorblockA{\textit{$^{[2]}$Faculty Member, Department of Computer Engineering, University of San Carlos, Talamban, Cebu City, Philippines}}
+    \IEEEauthorblockA{ 07501508@usc.edu.ph, 24105130@usc.edu.ph, 22102490@usc.edu.ph,}
+    \IEEEauthorblockA{ lscanete@usc.edu.ph, pvbastillo@usc.edu.ph}
+}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+The proliferation of unauthorized or hidden IoT devices in sensitive indoor environments presents a growing challenge for privacy and security. Localizing hidden, stationary devices in cluttered spaces remains difficult because multipath propagation and shadowing make the Received Signal Strength Indicator (RSSI) unstable. This study develops a passive localization system in which four ESP32 Anchors capture RSSI and Channel State Information (CSI) from a non-cooperative target and a laptop gateway estimates its position. The proposed system separates the roles of the two signals: a Mixture Density Network on RSSI bounds a coarse zone, and a particle filter refines the estimate within that zone using single-antenna differential CSI, falling back to the coarse estimate when CSI is insufficient. It is compared against a literature-grounded direct RSSI+CSI $k$-nearest-neighbour baseline on identical data, with both systems tuned by the same leave-one-out protocol on calibration data only. A calibration session in a classroom of the USC-TC Bunzel Building measured a path-loss exponent of 2.29 and 4.5~dB shadowing, which parameterized a simulation-based evaluation. Under these conditions the two tuned systems were equivalent in mean absolute error (1.15~m for the proposed system against 1.11~m for the baseline), and the baseline had the lower median error. The proposed system's advantage over the literature-default baseline (1.21~m against 1.30~m) came mainly from that baseline's untuned parameters. The proposed system reduced 90th-percentile error under Anchor loss in every run (2.28~m against 2.48~m), whereas the baseline was clearly better under low shadowing. Separating the roles of RSSI and CSI therefore did not improve typical accuracy over a fairly tuned fused baseline, but it reduced large errors when sensing was degraded, at a processing cost of about 1~ms per window.\smallskip
+\end{abstract}
+
+\begin{IEEEkeywords}
+Indoor Localization, CSI, RSSI, ESP32, Multipath Propagation, Hidden IoT Detection, Physical Layer Security.
+\end{IEEEkeywords}
+
+\input{recommendations_sections/rec_introduction}
+
+\input{recommendations_sections/rec_rrl.tex}
+
+
+\input{recommendations_sections/rec_methodology.tex}
+
+\input{recommendations_sections/rec_setup.tex}
+
+\input{recommendations_sections/rec_results.tex}
+
+\input{recommendations_sections/rec_conclusion.tex}
+
+\bibliographystyle{IEEEtran}
+\bibliography{rec_references}
+
+\input{recommendations_sections/rec_appendix.tex}
+
+\end{document}

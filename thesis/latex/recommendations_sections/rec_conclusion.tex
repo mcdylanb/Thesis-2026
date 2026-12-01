@@ -1,0 +1,45 @@
+\section{Summary, Conclusions, and Recommendations}
+\label{sec:conclusion}
+
+\subsection{Summary of Findings}
+
+This study developed a passive localization system for stationary, non-cooperative hidden IoT devices using four ESP32 Anchors, an ESP32 Relay, and a laptop Gateway, and compared a coarse-to-fine hybrid RSSI--CSI method against a literature-grounded direct RSSI+CSI baseline in the TechHub of the USC-TC Bunzel Building. The findings are organized by the specific objectives of Chapter~I.
+
+\begin{enumerate}
+    \item \textbf{Characterization of extreme multipath.} The TechHub Calibration Session measured a path-loss exponent of 2.29, an RSSI of $-66.4$~dBm at 1~m, and a shadowing spread of 4.5~dB. RSSI cleared the $-80$~dBm floor at all (point, Anchor) pairs within 2~m but at only 28\% of pairs at 4--6~m and at most 5\% beyond 8~m. A position therefore needs three Anchors within about 4~m for reliable CSI, so four Anchors cover about 23~m$^2$ of this classroom.
+    \item \textbf{Design of an adaptive hybrid filter.} The proposed pipeline separates the roles of the two signals: an MDN Scout on RSSI bounds a coarse zone that contained the true position in 99.6\% of windows, and a particle-filter Sniper refines the estimate with single-antenna D-CFR within that zone. A fallback rule returns the Scout's estimate when fewer than three Anchors provide usable CSI, which kept availability at 100\% in every scenario.
+    \item \textbf{Implementation of a passive sniffer mesh.} Four ESP32 Anchors captured RSSI and CSI from a Beacon that never associated with the system, and a Relay forwarded the Records to the laptop Gateway over ESP-NOW and Wi-Fi UDP. The Gateway aligned all Anchors on its own clock in 1~s windows and processed each window in about 1~ms.
+    \item \textbf{Comparative performance evaluation.} With both systems tuned by the same protocol on calibration data only, and under TechHub-measured propagation conditions in simulation, the proposed system and the baseline were equivalent in MAE (1.15~m against 1.11~m) and error standard deviation (0.69~m against 0.68~m), and the baseline had the lower median error (0.89~m against 1.05~m). Under Anchor loss the proposed system degraded slightly less ($\Delta$MAE 0.16~m against 0.19~m) and had a lower 90th-percentile error in every run (2.28~m against 2.48~m). Under low shadowing the baseline was clearly better. The proposed system's apparent advantage over the literature-default baseline ($k = 3$; MAE 1.30~m) disappeared once the baseline was tuned.
+\end{enumerate}
+
+\subsection{Conclusions}
+
+In simulation parameterized by the TechHub measurements, separating the roles of RSSI and CSI did not improve the typical accuracy of passive hidden-device localization over a direct RSSI+CSI $k$-NN baseline that was tuned with equal care. The coarse-to-fine system matched the tuned baseline in mean error and reduced large errors when an Anchor was lost, but the baseline had the lower median error, was better in a less cluttered environment, and ran about 25 times faster. Two methodological findings follow. First, a baseline taken from the literature must be tuned on the deployment's own calibration data before it is compared; with its default $k$, the baseline appeared 7\% worse than it was. Second, much of the proposed system's accuracy comes from accumulating evidence over time for a stationary target, and a comparison must control for that memory. A low-cost ESP32 mesh is a viable platform for passive RSSI--CSI localization of hidden stationary devices at about 1.1~m mean error in a $4.8 \times 4.8$~m area; whether the coarse-to-fine design improves on direct fusion with measured, more stable CSI is decided by the measured Test-position session.
+
+\subsection{Recommendations}
+
+\subsubsection{Deployment and hardware}
+\begin{enumerate}
+    \item \textbf{Increase Anchor density.} Deploy about one Anchor per 6~m$^2$, or enough that every position has three Anchors within 4~m; the Calibration Session showed that CSI is only usable at this range. Covering the full $12 \times 6$~m TechHub would require about 11 Anchors.
+    \item \textbf{Improve antenna placement.} Raise Anchors and orient their antennas toward the trial area; a few decibels of gain would bring the edge positions, which currently sit at the $-80$~dBm floor, within the Sniper's range.
+    \item \textbf{Use multi-antenna CSI hardware.} ESP32 variants or companion receivers with more than one antenna would allow phase-based features and angle-of-arrival estimation, which the single-antenna ESP32 cannot provide.
+\end{enumerate}
+
+\subsubsection{Algorithm}
+\begin{enumerate}
+    \setcounter{enumi}{3}
+    \item \textbf{Validate on measured CSI and retune the Scout.} Repeat the equal-tuning comparison on the measured Test-position session, where CSI is more stable than in simulation, and include the Scout's network in the tuning so both systems receive identical tuning effort.
+    \item \textbf{Make the refinement zone-aware.} Zone accuracy was highest for the Scout alone (81\%); constraining the Sniper's final estimate to the Scout's most probable zone, or reporting the Scout's zone alongside the refined point, would combine both strengths.
+    \item \textbf{Adapt the fallback threshold.} A fallback rule that uses partial CSI from two Anchors, weighted by its stability, could recover part of the gain at edge positions instead of falling back to the Scout entirely.
+    \item \textbf{Calibrate for device diversity.} Extend the radio map with recordings from several transmitter types, or adapt the Scout to a new device online, to reduce the cross-device fallback rate (74\%).
+\end{enumerate}
+
+\subsubsection{Scope}
+\begin{enumerate}
+    \setcounter{enumi}{7}
+    \item \textbf{Multiple simultaneous devices.} Evaluate the classification and localization of wanted and unwanted devices transmitting at the same time and in close proximity.
+    \item \textbf{Live operation.} Run the localization pipeline on the live stream with an operator display, building on the measured 1~ms processing time per window.
+    \item \textbf{Larger and multi-room environments.} Repeat the evaluation in larger rooms and across walls, where the path-loss exponent and shadowing will differ from the values measured in the TechHub.
+\end{enumerate}
+
+\nocite{ju2025hidden,li2024efficient,yang2021survey,yang2013rssi2csi,wu2012csi,zaruba2007singleap,sensors2022indoor3d,xie2015urbancanyon,leitch2023indoor,suroso2023csi,mottakin2024swiloc,reyes2025temporal}

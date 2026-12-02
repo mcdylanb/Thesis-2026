@@ -27,6 +27,7 @@ from gateway.sim import (
 
 DEFAULT_LAYOUT = Path(__file__).resolve().parents[1] / "layouts" / "techhub_default.yaml"
 TRIAL_LAYOUT = Path(__file__).resolve().parents[1] / "layouts" / "techhub_trial_4p8.yaml"
+TILES_LAYOUT = Path(__file__).resolve().parents[1] / "layouts" / "techhub_tiles_5x5.yaml"
 
 
 @pytest.fixture(scope="module")
@@ -193,6 +194,25 @@ def test_recapture_layout_covers_every_test_position():
     trial = load_layout(TRIAL_LAYOUT)
     assert len(trial.reference_points) == 21
     assert check_coverage(trial, trial.physics, min_anchors=3) == []
+
+
+def test_tiles_layout_matches_the_2026_12_02_calibration_sketch():
+    # The Calibration session actually recorded on 2 Dec: 5 x 5 tiles of
+    # 60 cm, Anchors on the inner 1.8 m square, 12 Reference points one tile
+    # apart.
+    # Names are the folders saved under data/recapture/calibration/.
+    tiles = load_layout(TILES_LAYOUT)
+    assert (tiles.width_m, tiles.height_m) == (3.0, 3.0)
+    assert tiles.anchors == {
+        "A1": (0.6, 2.4), "A2": (2.4, 2.4), "A3": (2.4, 0.6), "A4": (0.6, 0.6),
+    }
+    assert reference_grid(tiles) == [
+        ("R01", 1.2, 2.4), ("R02", 1.8, 2.4),
+        ("R03", 0.6, 1.8), ("R04", 1.2, 1.8), ("R05", 1.8, 1.8), ("R06", 2.4, 1.8),
+        ("R08", 0.6, 1.2), ("R10", 1.2, 1.2), ("R11", 1.8, 1.2), ("R12", 2.4, 1.2),
+        ("R13", 1.2, 0.6), ("R14", 1.8, 0.6),
+    ]
+    assert check_coverage(tiles, tiles.physics, min_anchors=3) == []
 
 
 def test_coverage_uses_the_named_target(layout):

@@ -52,10 +52,10 @@ reference_points:
   R13: [1.2, 0.6]
   R14: [1.8, 0.6]
 
-# Held-out Test positions. PROVISIONAL, not chosen on site (#52), and only
-# four where ADR-0003 asks for P1-P10: the
-# centres of the four corner tiles inside the Anchor square, 0.42 m from the
-# nearest Reference point or Anchor and 0.6 m from the zone edges.
+# Held-out Test positions, chosen 2026-12-02 by the team: the centres of
+# the four corner tiles inside the Anchor square, 0.42 m from the nearest
+# Reference point or Anchor and 0.6 m from the zone edges. Four, where
+# ADR-0003 asks for P1-P10.
 test_positions:
   P1: [0.9, 0.9]
   P2: [2.1, 0.9]

@@ -61,8 +61,10 @@ def _unpack_point(src: Path, point: str, dest: Path) -> List[Path]:
     return sorted(written)
 
 
-def _beacon_span(captures: Sequence[Path], mac: str) -> Tuple[float, float]:
-    """Host time of the Beacon's first and last Record across all Anchors."""
+def _beacon_span(captures: Sequence[Path], mac: str,
+                 name: str = "Beacon") -> Tuple[float, float]:
+    """Host time of the placed device's (by default the Beacon's) first and
+    last Record across all Anchors."""
     first, last = None, None
     stats = ParseStats()
     for path in captures:
@@ -71,7 +73,7 @@ def _beacon_span(captures: Sequence[Path], mac: str) -> Tuple[float, float]:
                 first = rec.t_host if first is None else min(first, rec.t_host)
                 last = rec.t_host if last is None else max(last, rec.t_host)
     if first is None:
-        raise ValueError(f"no Beacon ({mac}) Records in {captures[0].parent}")
+        raise ValueError(f"no Records from {name} ({mac}) in {captures[0].parent}")
     return first, last
 
 
@@ -108,7 +110,7 @@ def import_session(
         if point not in grid:
             raise ValueError(f"{point} is not a Reference point of {layout.path}")
         captures = _unpack_point(src, point, session_dir / point)
-        first, last = _beacon_span(captures, mac)
+        first, last = _beacon_span(captures, mac, beacon.name)
         if trim is None:
             t_start, t_end, is_short = first, last + _EPS, False
         else:
@@ -170,8 +172,9 @@ def main(argv=None) -> int:
                            session=args.session,
                            trim=None if args.untrimmed else DEFAULT_TRIM,
                            device=args.device)
+    device = args.device or "Beacon"
     for point in truth["short"]:
-        print(f"warning: {point}'s Beacon Records end before its {keep_s:g} s "
+        print(f"warning: {point}'s {device} Records end before its {keep_s:g} s "
               "are kept; span cut at the last Record", file=sys.stderr)
     print(f"{args.session}: {len(truth['trials'])} Trials -> {args.out / args.session}")
     return 0

@@ -200,7 +200,9 @@ every burst. They give no CSI Records and nothing to follow.
      (`layouts/techhub_trial_4p8.yaml`).
    - Live check: `uv run python -m gateway.check_point --data data --beacon <phone-mac>`.
    - Afterwards, import the per-point zips with
-     `python -m gateway.session_import ... --device phone --session phone`.
+     `python -m gateway.session_import --src <folder> --out out/techhub --layout layouts/techhub_trial_4p8.yaml --device phone --session phone`.
+     Without `--layout` it reads `techhub_default.yaml`, whose phone MAC is a
+     placeholder, and finds no Records.
 
 ✅ **Checkpoint:** all three hops move together:
 

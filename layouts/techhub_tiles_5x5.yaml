@@ -1,0 +1,103 @@
+# TechHub tile layout: the Calibration session actually recorded on
+# 2026-12-02 (#53). On the day the team used a smaller area than
+# techhub_trial_4p8.yaml: 5 x 5 floor tiles of 60 cm (3.0 x 3.0 m), with the
+# four Anchors on the inner 1.8 m square, one tile in from each edge. Source:
+# the field sketch of 2026-12-02, confirmed by the team.
+#
+# Anchors and the Beacon assumed at one height (as in the pilot), so the
+# geometry is 2-D. Coordinates are metres; origin (0, 0) is the corner of the tile
+# area next to A4; x runs A4 -> A3, y runs A4 -> A1.
+#
+# Reference points: every tile corner of the inner 3 x 3 tiles (a 0.6 m
+# lattice), 4 x 4 = 16 corners less the four Anchor spots = 12 points.
+# The names are the folders saved under data/recapture/calibration/. They
+# were taken from techhub_trial_4p8.yaml, so here a name does NOT give its
+# spot (R08 is (2.4, 1.2) there, (0.6, 1.2) here), and the R07 and R09 gaps
+# mean nothing. The field sketch numbered the points #1..#12 (written "P" on
+# paper; they are Reference points, not Test positions):
+#
+#   y\x  0.6       1.2       1.8       2.4
+#   2.4  A1        R01 (#1)  R02 (#2)  A2
+#   1.8  R03 (#3)  R04 (#4)  R05 (#5)  R06 (#6)
+#   1.2  R08 (#7)  R10 (#8)  R11 (#9)  R12 (#10)
+#   0.6  A4        R13 (#11) R14 (#12) A3
+#
+# Departs from ADR-0003 (4.8 m area, 2.4 m Anchor square, 21 Reference
+# points on 1.2 m, Test positions P1-P10); no Amendment records it yet.
+
+room:
+  width_m: 3.0
+  height_m: 3.0
+
+anchors:
+  A1: [0.6, 2.4]
+  A2: [2.4, 2.4]
+  A3: [2.4, 0.6]
+  A4: [0.6, 0.6]
+
+# Listed row by row from A1's side; the order on the day is in
+# points_log.csv (R01, R02 and R04 were re-recorded; each folder holds only
+# the later recording).
+reference_points:
+  R01: [1.2, 2.4]
+  R02: [1.8, 2.4]
+  R03: [0.6, 1.8]
+  R04: [1.2, 1.8]
+  R05: [1.8, 1.8]
+  R06: [2.4, 1.8]
+  R08: [0.6, 1.2]
+  R10: [1.2, 1.2]
+  R11: [1.8, 1.2]
+  R12: [2.4, 1.2]
+  R13: [1.2, 0.6]
+  R14: [1.8, 0.6]
+
+# Held-out Test positions, chosen 2026-12-02 by the team: the centres of
+# the four corner tiles inside the Anchor square, 0.42 m from the nearest
+# Reference point or Anchor and 0.6 m from the zone edges. Four, where
+# ADR-0003 asks for P1-P10.
+test_positions:
+  P1: [0.9, 0.9]
+  P2: [2.1, 0.9]
+  P3: [0.9, 2.1]
+  P4: [2.1, 2.1]
+
+# 2 x 2 zones, one per Anchor; a point on a shared edge belongs to the zone
+# with the larger coordinate.
+zones:
+  Z1: [0.0, 0.0, 1.5, 1.5]
+  Z2: [1.5, 0.0, 3.0, 1.5]
+  Z3: [0.0, 1.5, 1.5, 3.0]
+  Z4: [1.5, 1.5, 3.0, 3.0]
+
+# Transmitters as in techhub_trial_4p8.yaml; no ambient devices placed.
+devices:
+  beacon:
+    role: beacon
+    mac: "68:fe:71:fa:df:fc"   # the TechHub Beacon
+    mode: steady
+    rate_hz: 20.0
+    tx_offset_db: 0.0
+    gain: 1.0
+    tilt: 0.0
+  phone:
+    role: target
+    mac: "3c:22:fb:aa:10:07"
+    mode: steady
+    rate_hz: 20.0
+    tx_offset_db: -4.0
+    gain: 0.8
+    tilt: 0.4
+
+# RSSI fitted to the TechHub pilot (make layout-search); CSI keys ADR-0002 defaults.
+physics:
+  rssi_at_1m_dbm: -66.4
+  path_loss_exponent: 2.29
+  rssi_shadowing_db: 4.5
+  rssi_jitter_db: 2.0
+  sensitivity_dbm: -95.0
+  wall_reflection: 0.8
+  reflection_order: 4
+  phase_wavelength_m: 8.0
+  csi_mean_amplitude: 30.0
+  csi_noise: 0.8

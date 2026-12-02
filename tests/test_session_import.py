@@ -115,3 +115,28 @@ def test_device_must_be_a_beacon_or_target(source, layout, tmp_path):
 def test_point_without_a_recording_is_an_error(source, layout, tmp_path):
     with pytest.raises(FileNotFoundError, match="p3"):
         import_session(source, layout, tmp_path, points=["p1", "p3"])
+
+
+def test_test_session_places_the_device_at_the_test_positions(layout, tmp_path):
+    # A Test-position session (#54): folders named after the layout's Test
+    # positions, scored later against those spots. The placed device can be
+    # the Beacon or the phone (the cross-device Trial).
+    src = tmp_path / "test_src"
+    _write_point(src, "P1", layout.devices["phone"].mac, 1_000.0, 1_300.0)
+
+    truth = import_session(src, layout, tmp_path / "out", session="test",
+                           points=["P1"], device="phone")
+
+    (p1,) = truth["trials"]
+    placed = p1["devices"][0]
+    assert placed["name"] == "phone"
+    assert placed["role"] == "target"
+    assert placed["mac"] == layout.devices["phone"].mac
+    assert (placed["x"], placed["y"]) == layout.test_positions["P1"]
+    assert (p1["t_start"], p1["t_end"]) == pytest.approx((1_030.0, 1_270.0))
+    assert (tmp_path / "out" / "test" / "ground_truth.json").exists()
+
+
+def test_test_session_refuses_a_reference_point(source, layout, tmp_path):
+    with pytest.raises(ValueError, match="p1 is not a Test position"):
+        import_session(source, layout, tmp_path, session="test", points=["p1"])

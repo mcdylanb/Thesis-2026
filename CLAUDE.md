@@ -11,8 +11,16 @@ Decided 2026-11-02 (#49, ADR-0003 Amendments): the recapture uses a
 4.8 x 4.8 m trial area with the four Anchors on stands in a 2.4 m square,
 21 Reference points: `layouts/techhub_trial_4p8.yaml`. The live checker
 `make check-point` (#50) is done and must keep running on native Windows
-(CI runs the tests on windows-latest). Next: hardware (#51), Test positions
-(#52), then the capture day (#53).
+(CI runs the tests on windows-latest).
+
+2026-12-02: the recapture was actually recorded on a smaller area, 5 x 5
+tiles (3.0 m), Anchors on the inner 1.8 m square, 12 Reference points and
+4 Test positions: `layouts/techhub_tiles_5x5.yaml`. The saved folder names
+(`data/recapture/calibration/R01`...) are kept, so in that layout an R name
+does not give the 4.8 m spot. 11 of 12 points have < 30 sufficient windows;
+the team accepted the data as is. No ADR-0003 Amendment records the change
+yet. Test day, phone Trial and scoring: runbook step 10b
+(`make import-session KIND=test`, `make eval-real`).
 
 ## Agent skills
 

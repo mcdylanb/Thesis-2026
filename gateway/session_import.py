@@ -1,7 +1,12 @@
-"""Import a real session recorded as one zip per Reference point (#45).
+"""Import a real session recorded as one folder per point (#45, #54).
 
     python -m gateway.session_import --src data/<capture>/compiled_data \
         --out out/techhub [--layout layouts/techhub_default.yaml] [--untrimmed]
+    python -m gateway.session_import --src data/recapture/test --session test \
+        --out out/recapture_tiles --layout layouts/techhub_tiles_5x5.yaml [--device phone]
+
+A test session's folders are named after the layout's Test positions (P1...);
+the placed device is the Beacon unless --device names another (the phone).
 
 The team uploads a Calibration session as one folder per Reference point,
 `<src>/pN/data_pN.zip`, each zip holding that point's per-Anchor Captures
@@ -87,8 +92,9 @@ def import_session(
     device: Optional[str] = None,
 ) -> dict:
     """Write <out>/<session>/ (Captures + ground_truth.json) from the
-    per-point recordings under `src`; `points` defaults to every Reference
-    point of the layout, in walk order. `trim` is (skip_s, keep_s), or None
+    per-point recordings under `src`. A "test" session places the device at
+    the layout's Test positions; any other session places it at the Reference
+    points. `points` defaults to all of them, in layout order. `trim` is (skip_s, keep_s), or None
     for the untrimmed span. `device` names the layout device that was carried
     from point to point (e.g. "phone" for the cross-device Trial); the
     default is the layout's Beacon."""
@@ -102,13 +108,17 @@ def import_session(
         raise ValueError(f"{device!r} is not a Beacon or target of {layout.path} "
                          f"(choose from {', '.join(placeable)})")
     mac = beacon.mac.lower()
-    grid = {name: (x, y) for name, x, y in reference_grid(layout)}
+    if session == "test":
+        grid, kind = dict(layout.test_positions), "Test position"
+    else:
+        grid = {name: (x, y) for name, x, y in reference_grid(layout)}
+        kind = "Reference point"
     points = list(grid) if points is None else list(points)
 
     trials, short = [], []
     for point in points:
         if point not in grid:
-            raise ValueError(f"{point} is not a Reference point of {layout.path}")
+            raise ValueError(f"{point} is not a {kind} of {layout.path}")
         captures = _unpack_point(src, point, session_dir / point)
         first, last = _beacon_span(captures, mac, beacon.name)
         if trim is None:
@@ -158,7 +168,8 @@ def main(argv=None) -> int:
                     help="folder holding one pN/ folder per Reference point")
     ap.add_argument("--out", required=True, type=Path)
     ap.add_argument("--layout", type=Path, default=Path("layouts/techhub_default.yaml"))
-    ap.add_argument("--session", default="calibration")
+    ap.add_argument("--session", default="calibration",
+                    help='"test" imports Test positions instead of Reference points')
     ap.add_argument("--device",
                     help="layout device carried between points (default: the "
                          "Beacon; e.g. phone for the cross-device Trial)")

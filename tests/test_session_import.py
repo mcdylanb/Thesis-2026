@@ -91,6 +91,27 @@ def test_imported_session_builds_a_radio_map(source, layout, tmp_path):
     assert point.anchors["A1"].rssi == pytest.approx(-60.0)
 
 
+def test_cross_device_trial_imports_the_phone(layout, tmp_path):
+    src = tmp_path / "phone_data"
+    phone = layout.devices["phone"].mac
+    _write_point(src, "p1", phone, 1_000.0, 1_300.0)
+
+    truth = import_session(src, layout, tmp_path / "out", session="phone",
+                           points=["p1"], device="phone")
+
+    (p1,) = truth["trials"]
+    device = p1["devices"][0]
+    assert (device["name"], device["role"], device["mac"]) == ("phone", "target", phone)
+    assert (p1["t_start"], p1["t_end"]) == pytest.approx((1_030.0, 1_270.0))
+
+
+def test_device_must_be_a_beacon_or_target(source, layout, tmp_path):
+    ambient = next(n for n, d in layout.devices.items() if d.role == "ambient")
+    for name in (ambient, "no-such-device"):
+        with pytest.raises(ValueError, match="phone"):
+            import_session(source, layout, tmp_path, points=["p1"], device=name)
+
+
 def test_point_without_a_recording_is_an_error(source, layout, tmp_path):
     with pytest.raises(FileNotFoundError, match="p3"):
         import_session(source, layout, tmp_path, points=["p1", "p3"])

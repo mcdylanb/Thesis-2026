@@ -130,6 +130,7 @@ copy `gateway/devices.example.yaml`.
 | `make test` | `uv run --extra dev --extra scout pytest` |
 | `make listen` | `uv run python scripts/relay_udp_listener.py --outdir data` |
 | `make check-point` | `uv run python -m gateway.check_point --data data` |
+| `make phone-ping IP=<phone-ip>` | `uv run python scripts/phone_pinger.py <phone-ip>` |
 | `make dashboard` | `uv run python scripts/live_csi_dashboard.py --data data --anchor A1` |
 | `make replay FILE=data/A1_x.csv` | `uv run python scripts/live_csi_dashboard.py --file data/A1_x.csv --from-start --replay-rate 6` |
 | `make capture PORT=COM3` | `uv run python scripts/uart_listener_2.py --port COM3 --outdir data` |

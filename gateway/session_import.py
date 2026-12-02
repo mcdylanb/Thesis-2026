@@ -61,8 +61,10 @@ def _unpack_point(src: Path, point: str, dest: Path) -> List[Path]:
     return sorted(written)
 
 
-def _beacon_span(captures: Sequence[Path], mac: str) -> Tuple[float, float]:
-    """Host time of the Beacon's first and last Record across all Anchors."""
+def _beacon_span(captures: Sequence[Path], mac: str,
+                 name: str = "Beacon") -> Tuple[float, float]:
+    """Host time of the placed device's (by default the Beacon's) first and
+    last Record across all Anchors."""
     first, last = None, None
     stats = ParseStats()
     for path in captures:
@@ -71,7 +73,7 @@ def _beacon_span(captures: Sequence[Path], mac: str) -> Tuple[float, float]:
                 first = rec.t_host if first is None else min(first, rec.t_host)
                 last = rec.t_host if last is None else max(last, rec.t_host)
     if first is None:
-        raise ValueError(f"no Beacon ({mac}) Records in {captures[0].parent}")
+        raise ValueError(f"no Records from {name} ({mac}) in {captures[0].parent}")
     return first, last
 
 
@@ -82,13 +84,23 @@ def import_session(
     session: str = "calibration",
     points: Optional[Sequence[str]] = None,
     trim: Optional[Tuple[float, float]] = DEFAULT_TRIM,
+    device: Optional[str] = None,
 ) -> dict:
     """Write <out>/<session>/ (Captures + ground_truth.json) from the
     per-point recordings under `src`; `points` defaults to every Reference
     point of the layout, in walk order. `trim` is (skip_s, keep_s), or None
-    for the untrimmed span."""
+    for the untrimmed span. `device` names the layout device that was carried
+    from point to point (e.g. "phone" for the cross-device Trial); the
+    default is the layout's Beacon."""
     src, session_dir = Path(src), Path(out) / session
-    beacon = next(d for d in layout.devices.values() if d.role == "beacon")
+    if device is None:
+        beacon = next(d for d in layout.devices.values() if d.role == "beacon")
+    elif device in layout.devices and layout.devices[device].role != "ambient":
+        beacon = layout.devices[device]
+    else:
+        placeable = sorted(n for n, d in layout.devices.items() if d.role != "ambient")
+        raise ValueError(f"{device!r} is not a Beacon or target of {layout.path} "
+                         f"(choose from {', '.join(placeable)})")
     mac = beacon.mac.lower()
     grid = {name: (x, y) for name, x, y in reference_grid(layout)}
     points = list(grid) if points is None else list(points)
@@ -98,7 +110,7 @@ def import_session(
         if point not in grid:
             raise ValueError(f"{point} is not a Reference point of {layout.path}")
         captures = _unpack_point(src, point, session_dir / point)
-        first, last = _beacon_span(captures, mac)
+        first, last = _beacon_span(captures, mac, beacon.name)
         if trim is None:
             t_start, t_end, is_short = first, last + _EPS, False
         else:
@@ -147,6 +159,9 @@ def main(argv=None) -> int:
     ap.add_argument("--out", required=True, type=Path)
     ap.add_argument("--layout", type=Path, default=Path("layouts/techhub_default.yaml"))
     ap.add_argument("--session", default="calibration")
+    ap.add_argument("--device",
+                    help="layout device carried between points (default: the "
+                         "Beacon; e.g. phone for the cross-device Trial)")
     skip_s, keep_s = DEFAULT_TRIM
     ap.add_argument("--untrimmed", action="store_true",
                     help="span the Beacon's first to last Record instead of "
@@ -155,9 +170,11 @@ def main(argv=None) -> int:
 
     truth = import_session(args.src, load_layout(args.layout), args.out,
                            session=args.session,
-                           trim=None if args.untrimmed else DEFAULT_TRIM)
+                           trim=None if args.untrimmed else DEFAULT_TRIM,
+                           device=args.device)
+    device = args.device or "Beacon"
     for point in truth["short"]:
-        print(f"warning: {point}'s Beacon Records end before its {keep_s:g} s "
+        print(f"warning: {point}'s {device} Records end before its {keep_s:g} s "
               "are kept; span cut at the last Record", file=sys.stderr)
     print(f"{args.session}: {len(truth['trials'])} Trials -> {args.out / args.session}")
     return 0

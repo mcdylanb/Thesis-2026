@@ -18,9 +18,10 @@ PORT    ?= /dev/ttyUSB0
 BIND_IP ?= 0.0.0.0
 UDP_PORT ?= 5555
 ANCHOR  ?= A1
+IP      ?=
 FILE    ?= $(lastword $(sort $(wildcard $(DATA)/$(ANCHOR)_*.csv)))
 
-.PHONY: help setup test synth sim import-session calibration-report trim-ablation calibration-plots layout-search eval eval-baseline eval-scout preprocess listen check-point capture dashboard replay thesis clean
+.PHONY: help setup test synth sim import-session calibration-report trim-ablation calibration-plots layout-search eval eval-baseline eval-scout preprocess listen check-point phone-ping capture dashboard replay thesis clean
 
 help:
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -71,6 +72,10 @@ listen: ## Wireless: land the Relay's UDP stream   | win: uv run python scripts/
 
 check-point: ## Live: does this point have 3 strong Anchors? | win: uv run python -m gateway.check_point --data data
 	$(RUN) python -m gateway.check_point --data $(DATA)
+
+phone-ping: ## Phone target: ping IP=<phone-ip> at 20 Hz | win: uv run python scripts/phone_pinger.py 192.168.x.y
+	@test -n "$(IP)" || { echo "usage: make phone-ping IP=<phone-ip>"; exit 2; }
+	$(RUN) python scripts/phone_pinger.py $(IP)
 
 capture: ## Serial fallback: PORT=/dev/cu.usbserial-XXXX | win: uv run python scripts/uart_listener_2.py --port COM3 --outdir data
 	$(RUN) python scripts/uart_listener_2.py --port $(PORT) --outdir $(DATA)

@@ -30,7 +30,7 @@ import json
 import sys
 import zipfile
 from pathlib import Path
-from typing import List, Optional, Sequence, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 from gateway.parser import iter_logged_records
 from gateway.records import CsiRecord, ParseStats
@@ -90,6 +90,7 @@ def import_session(
     points: Optional[Sequence[str]] = None,
     trim: Optional[Tuple[float, float]] = DEFAULT_TRIM,
     device: Optional[str] = None,
+    at: Optional[Dict[str, str]] = None,
 ) -> dict:
     """Write <out>/<session>/ (Captures + ground_truth.json) from the
     per-point recordings under `src`. A "test" session places the device at
@@ -97,7 +98,10 @@ def import_session(
     points. `points` defaults to all of them, in layout order. `trim` is (skip_s, keep_s), or None
     for the untrimmed span. `device` names the layout device that was carried
     from point to point (e.g. "phone" for the cross-device Trial); the
-    default is the layout's Beacon."""
+    default is the layout's Beacon. `at` maps a folder to the layout point
+    (Reference point or Test position) whose mark it was recorded on, when
+    that differs from its name; the Trial keeps the folder name and records
+    `at`."""
     src, session_dir = Path(src), Path(out) / session
     if device is None:
         beacon = next(d for d in layout.devices.values() if d.role == "beacon")
@@ -114,10 +118,16 @@ def import_session(
         grid = {name: (x, y) for name, x, y in reference_grid(layout)}
         kind = "Reference point"
     points = list(grid) if points is None else list(points)
+    at = dict(at or {})
+    spots = {**{n: (x, y) for n, x, y in reference_grid(layout)},
+             **layout.test_positions}
+    for folder, spot in at.items():
+        if spot not in spots:
+            raise ValueError(f"{folder} at {spot}: {spot} is not a point of {layout.path}")
 
     trials, short = [], []
     for point in points:
-        if point not in grid:
+        if point not in grid and point not in at:
             raise ValueError(f"{point} is not a {kind} of {layout.path}")
         captures = _unpack_point(src, point, session_dir / point)
         first, last = _beacon_span(captures, mac, beacon.name)
@@ -131,9 +141,10 @@ def import_session(
             if is_short:
                 t_end = max(t_start, last + _EPS)
                 short.append(point)
-        x, y = grid[point]
+        x, y = spots[at[point]] if point in at else grid[point]
         trials.append({
             "id": point,
+            **({"at": at[point]} if point in at else {}),
             "t_start": t_start,
             "t_end": t_end,
             "beacon_first": first,
@@ -170,6 +181,8 @@ def main(argv=None) -> int:
     ap.add_argument("--layout", type=Path, default=Path("layouts/techhub_default.yaml"))
     ap.add_argument("--session", default="calibration",
                     help='"test" imports Test positions instead of Reference points')
+    ap.add_argument("--at", nargs="+", default=[], metavar="FOLDER=POINT",
+                    help="a folder recorded on another point's mark, e.g. P1=R04")
     ap.add_argument("--device",
                     help="layout device carried between points (default: the "
                          "Beacon; e.g. phone for the cross-device Trial)")
@@ -182,7 +195,8 @@ def main(argv=None) -> int:
     truth = import_session(args.src, load_layout(args.layout), args.out,
                            session=args.session,
                            trim=None if args.untrimmed else DEFAULT_TRIM,
-                           device=args.device)
+                           device=args.device,
+                           at=dict(pair.split("=", 1) for pair in args.at))
     device = args.device or "Beacon"
     for point in truth["short"]:
         print(f"warning: {point}'s {device} Records end before its {keep_s:g} s "

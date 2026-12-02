@@ -21,6 +21,7 @@ ANCHOR  ?= A1
 IP      ?=
 KIND    ?= calibration
 DEVICE  ?=
+AT      ?=
 MIN_STABILITY ?=
 POINT   ?=
 SAVE_SESSION ?= data/recapture/calibration
@@ -51,8 +52,8 @@ synth: ## Generate a synthetic Trial's Captures      | win: uv run python -m gat
 sim: ## Simulated calibration + test sessions      | win: uv run python -m gateway.sim --layout layouts/techhub_default.yaml --out sim_data
 	$(RUN) python -m gateway.sim --layout $(LAYOUT) --out $(SIM)
 
-import-session: ## Real per-point zips in SESSION_SRC -> REAL (KIND=test DEVICE=phone) | win: uv run python -m gateway.session_import --src data/4-sniffer-1-beacon-mode-irl/compiled_data --out out/techhub
-	$(RUN) python -m gateway.session_import --src $(SESSION_SRC) --out $(REAL) --layout $(LAYOUT) --session $(KIND) $(if $(DEVICE),--device $(DEVICE))
+import-session: ## Real per-point zips in SESSION_SRC -> REAL (KIND=test DEVICE=phone AT="P1=R04 ...") | win: uv run python -m gateway.session_import --src data/4-sniffer-1-beacon-mode-irl/compiled_data --out out/techhub
+	$(RUN) python -m gateway.session_import --src $(SESSION_SRC) --out $(REAL) --layout $(LAYOUT) --session $(KIND) $(if $(DEVICE),--device $(DEVICE)) $(if $(AT),--at $(AT))
 
 calibration-report: ## Radio map + quality report for REAL | win: uv run python -m gateway.calibration_report --session out/techhub/calibration --out out/techhub/report --fault A1:p28,p47,p53,p57,p61
 	$(RUN) python -m gateway.calibration_report --session $(REAL)/calibration --out $(REAL)/report $(FAULTS)

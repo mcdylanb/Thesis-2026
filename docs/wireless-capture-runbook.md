@@ -324,7 +324,12 @@ make eval-real REAL=out/recapture_tiles LAYOUT=layouts/techhub_tiles_5x5.yaml
 make eval-real REAL=out/recapture_tiles LAYOUT=layouts/techhub_tiles_5x5.yaml MIN_STABILITY=0   # Sniper without the stability gate
 ```
 
-Results go to `out/recapture_tiles/eval/`. On Windows, run the `uv run`
+Results go to `out/recapture_tiles/eval/`.
+
+A Trial saved under one name but recorded on another point's mark: pass
+`AT="P1=R04 P2=R13"` to `import-session`. It keeps the folder name and
+scores against the mark. The 2026-12-02 Beacon Trials need this; the
+mapping is in `data/recapture/test/README.md`. On Windows, run the `uv run`
 line each target prints.
 
 **Phone (cross-device Trial):** put the phone's real Wi-Fi MAC in the

@@ -140,3 +140,27 @@ def test_test_session_places_the_device_at_the_test_positions(layout, tmp_path):
 def test_test_session_refuses_a_reference_point(source, layout, tmp_path):
     with pytest.raises(ValueError, match="p1 is not a Test position"):
         import_session(source, layout, tmp_path, session="test", points=["p1"])
+
+
+def test_test_trial_recorded_on_a_reference_point_mark(layout, tmp_path):
+    # 2 Dec: the Beacon's Test Trials were saved as P1... but placed on
+    # Reference point marks. `at` keeps the folder name and takes the spot
+    # of the named point, and the truth records that it was a revisit.
+    src = tmp_path / "test_src"
+    _write_point(src, "P1", layout.devices["beacon"].mac, 1_000.0, 1_300.0)
+
+    truth = import_session(src, layout, tmp_path / "out", session="test",
+                           points=["P1"], at={"P1": "p1"})
+
+    (p1,) = truth["trials"]
+    assert p1["id"] == "P1"
+    assert p1["at"] == "p1"
+    assert (p1["devices"][0]["x"], p1["devices"][0]["y"]) == (1.2, 6.0)
+
+
+def test_at_must_name_a_point_of_the_layout(layout, tmp_path):
+    src = tmp_path / "test_src"
+    _write_point(src, "P1", layout.devices["beacon"].mac, 1_000.0, 1_300.0)
+    with pytest.raises(ValueError, match="R99"):
+        import_session(src, layout, tmp_path / "out", session="test",
+                       points=["P1"], at={"P1": "R99"})

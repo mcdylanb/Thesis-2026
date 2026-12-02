@@ -262,6 +262,31 @@ An Anchor is `strong` when it hears the Beacon above -80 dBm in more than
 half of the windows; the Sniper needs 3. Stand away from the Beacon while
 it records: a body between it and an Anchor costs several dB.
 
+**Save the point** as soon as it ends `GOOD`: Ctrl-C `make listen`, then
+
+```sh
+make save-point POINT=R01          # Windows: uv run python -m gateway.save_point R01 --session data/recapture/calibration
+```
+
+It copies that point's four Captures (the newest `make listen` session in
+`data/`) to `data/recapture/calibration/R01/` and adds a row to that folder's
+`points_log.csv`. The folder is named after the point, so the import
+(`make import-session SESSION_SRC=data/recapture/calibration`) reads it
+without any renaming.
+
+- Add a field note: `NOTE="A2 weak, person walked by"`.
+- A re-recorded point: `REPLACE=1`. The old recording moves to `_superseded/`.
+- Test-position day: `SAVE_SESSION=data/recapture/test POINT=P3`.
+- A typo such as `R1` is refused, and so is an existing point without
+  `REPLACE=1`. It warns if fewer than four Anchors recorded.
+- It refuses a recording already saved as another point (`make listen` not
+  restarted), and less than 4:30 of Beacon data (`FORCE=1` saves it marked
+  `SHORT`).
+
+Before the first point of a session, `make clean-session` (dry run) and
+`make clean-session CONFIRM=1` move old captures and the previous session's
+folders to `data/_archive/<time>/`. Nothing is deleted.
+
 Replay a recorded point (one verdict over its whole kept recording):
 `uv run python -m gateway.check_point --data out/techhub/calibration/p56 --layout layouts/techhub_default.yaml --once --span 0`.
 
@@ -271,7 +296,8 @@ the rest of the session is recorded (#53).
 ## 11. After the trial
 
 1. Ctrl-C `make listen`. Files are closed on exit.
-2. Copy `data/` somewhere safe. It is git-ignored.
+2. Copy `data/` somewhere safe (it is git-ignored). Zip the session folder
+   (`data/recapture/calibration/`) and upload it the same day.
 3. Write a journal entry (`journal/YYYYMMDD.md`, format in
    [`journal/README.md`](../journal/README.md)). Include the board MACs,
    channel, layout, and anything that broke.

@@ -1,0 +1,87 @@
+# Demo area: 6 x 5 floor tiles of ~60 cm = 3.6 x 3.0 m, Anchors in the four
+# corners (counter-clockwise from A1), test capture 2026-12-02 09:42 with the
+# Beacon at the centre. Reference points: every tile corner (0.6 m lattice)
+# less the four Anchor corners = 38. Simulated only: no Calibration was
+# recorded here, so this layout feeds a simulated Radio map for the demo.
+#
+#   y\x 0.0 ... 3.6        A4 (0, 3.0) ---- A3 (3.6, 3.0)
+#                           |                   |
+#                           A1 (0, 0) ------ A2 (3.6, 0)
+room:
+  width_m: 3.6
+  height_m: 3.0
+anchors:
+  A1: [0.0, 0.0]
+  A2: [3.6, 0.0]
+  A3: [3.6, 3.0]
+  A4: [0.0, 3.0]
+reference_points:
+  T02: [0.6, 0.0]
+  T03: [1.2, 0.0]
+  T04: [1.8, 0.0]
+  T05: [2.4, 0.0]
+  T06: [3.0, 0.0]
+  T08: [0.0, 0.6]
+  T09: [0.6, 0.6]
+  T10: [1.2, 0.6]
+  T11: [1.8, 0.6]
+  T12: [2.4, 0.6]
+  T13: [3.0, 0.6]
+  T14: [3.6, 0.6]
+  T15: [0.0, 1.2]
+  T16: [0.6, 1.2]
+  T17: [1.2, 1.2]
+  T18: [1.8, 1.2]
+  T19: [2.4, 1.2]
+  T20: [3.0, 1.2]
+  T21: [3.6, 1.2]
+  T22: [0.0, 1.8]
+  T23: [0.6, 1.8]
+  T24: [1.2, 1.8]
+  T25: [1.8, 1.8]
+  T26: [2.4, 1.8]
+  T27: [3.0, 1.8]
+  T28: [3.6, 1.8]
+  T29: [0.0, 2.4]
+  T30: [0.6, 2.4]
+  T31: [1.2, 2.4]
+  T32: [1.8, 2.4]
+  T33: [2.4, 2.4]
+  T34: [3.0, 2.4]
+  T35: [3.6, 2.4]
+  T37: [0.6, 3.0]
+  T38: [1.2, 3.0]
+  T39: [1.8, 3.0]
+  T40: [2.4, 3.0]
+  T41: [3.0, 3.0]
+test_positions:
+  P1: [1.8, 1.5]   # the 2026-12-02 test capture (centre)
+devices:
+  beacon:
+    role: beacon
+    mac: "68:fe:71:fa:df:fc"
+    mode: steady
+    rate_hz: 20.0
+    tx_offset_db: 0.0
+    gain: 1.0
+    tilt: 0.0
+  phone:
+    role: target
+    mac: "3c:22:fb:aa:10:07"
+    mode: steady
+    rate_hz: 20.0
+    tx_offset_db: -4.0
+    gain: 0.8
+    tilt: 0.4
+# RSSI fitted to the TechHub pilot (make layout-search); CSI keys ADR-0002 defaults.
+physics:
+  rssi_at_1m_dbm: -66.4
+  path_loss_exponent: 2.29
+  rssi_shadowing_db: 4.5
+  rssi_jitter_db: 2.0
+  sensitivity_dbm: -95.0
+  wall_reflection: 0.8
+  reflection_order: 4
+  phase_wavelength_m: 8.0
+  csi_mean_amplitude: 30.0
+  csi_noise: 0.8

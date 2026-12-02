@@ -1,0 +1,258 @@
+\section{Results and Discussion}
+\label{sec:results}
+
+This chapter presents the TechHub Calibration Session results and the comparative evaluation of the baseline and proposed systems, then discusses them against the hypothesis of Chapter~III. Table~\ref{tab:data-gathered} summarizes the data behind each result.
+
+\begin{table}[!t]
+\centering
+\caption{Summary of data gathered.}
+\label{tab:data-gathered}
+\footnotesize
+\begin{tabular}{|>{\raggedright\arraybackslash}p{2.0cm}|>{\raggedright\arraybackslash}p{2.4cm}|>{\raggedright\arraybackslash}p{2.7cm}|}
+\hline
+\textbf{Experiment} & \textbf{Sample size} & \textbf{Purpose} \\
+\hline
+TechHub Calibration Session & 62 Reference points, 222 (point, Anchor) pairs & Propagation model, coverage, Anchor layout \\
+\hline
+TechHub conditions & 5 runs, 2{,}024 windows & Accuracy and stability comparison \\
+\hline
+Anchor loss & 5 runs, 2{,}028 windows & Robustness ($\Delta$MAE) \\
+\hline
+Cross-device & 5 runs, 2{,}023 windows & Device generalization \\
+\hline
+Low shadowing & 5 runs, 2{,}024 windows & Dependence on clutter \\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{TechHub Calibration Session Results}
+\label{sec:res-calibration}
+
+\subsubsection{Propagation model}
+The log-distance fit over the 222 (Reference point, Anchor) pairs gives $P_0 = -66.4$~dBm at 1~m, a path-loss exponent of $n = 2.29$, and a shadowing spread of $\sigma = 4.5$~dB (Fig.~\ref{fig:pathloss}). Under this model a single Anchor hears the Beacon above the Sniper's $-80$~dBm floor up to about 3.9~m, or 2.9~m with a 3~dB margin. The fit agrees with the walk order of the session: the median RSSI of each pair falls with the logarithm of its distance, with a correlation of $r = -0.78$ over 224 pairs.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/results/pathloss_fit.pdf}
+\caption{Log-distance path-loss model fitted to the TechHub Calibration Session ($P_0 = -66.4$~dBm, $n = 2.29$, $\sigma = 4.5$~dB). The model crosses the Sniper's $-80$~dBm floor at 3.9~m.}
+\label{fig:pathloss}
+\end{figure}
+
+\subsubsection{Coverage by distance}
+The share of (point, Anchor) pairs whose median RSSI clears $-80$~dBm falls steeply with distance (Fig.~\ref{fig:coverage}): 100\% within 2~m, 81\% at 2--4~m, 28\% at 4--6~m, 16\% at 6--8~m, and at most 5\% beyond 8~m. With Anchors at the corners of the $12 \times 6$~m room, only 0.5\% of Beacon windows had three or more Anchors above the floor, and the 15 hardest Reference points, all in the middle band of the room ($x = 3.6$--$8.4$~m), had no Anchor above it. Lowering the floor did not recover coverage: at $-85$~dBm only 12\% of windows had three Anchors, and below about $-85$~dBm the CSI is too unstable for the Sniper.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/results/coverage_by_distance.pdf}
+\caption{Share of (Reference point, Anchor) pairs with median RSSI above $-80$~dBm, by distance to the Anchor (TechHub Calibration Session).}
+\label{fig:coverage}
+\end{figure}
+
+This result set the deployed layout. A position needs three Anchors within about 4~m, so four Anchors serve about 23~m$^2$; the $4.8 \times 4.8$~m trial area with Anchors on stands 1.2~m in from each edge (Table~\ref{tab:trial-layout}) is the largest area the four available Anchors cover completely. Covering the whole $12 \times 6$~m room would require about 11 Anchors.
+
+\subsubsection{Radio-map validation}
+Leave-one-out $k$-NN ($k = 3$) over the 58 Reference points with sufficient windows gave a median error of 1.84~m. This is close to the 1.2~m grid spacing, which bounds how finely a leave-one-out test can resolve, and it confirms that the radio map carries position information at room scale. Nine Reference points had fewer than the 30 sufficient windows required by the protocol, all because only two Anchors heard the Beacon there or because of the power-bank fault on A1 (Appendix~H). Trimming each recording to 4~min changed the mean RSSI per (point, Anchor) by a median of 0.05~dB, so recording length did not affect the radio map.
+
+
+\subsection{Parameters Selected by Equal Tuning}
+
+The leave-one-Reference-point-out protocol of Section~\ref{sec:setup-tuning} selected $k = 5$--$9$ for the baseline in every run, rather than the RADAR default of $k = 3$: with a 1.2~m Reference grid and 4.5~dB shadowing, averaging more neighbours reduces the effect of a single noisy fingerprint. For the proposed system it selected $\sigma = 1$--$2$ and a particle jitter of 0.1--0.3~m, close to the defaults, and kept the three-Anchor fallback rule in every run. Tuning therefore changed the baseline much more than the proposed system, which shows that the literature default had placed the baseline at a disadvantage in this layout.
+
+\subsection{Localization Accuracy under TechHub Conditions}
+\label{sec:res-accuracy}
+
+Table~\ref{tab:main-results} gives the comparison under the measured TechHub propagation conditions. With the default parameters, the proposed system had a lower MAE than the baseline (1.21~m against 1.30~m). Once both systems were tuned with the same protocol, the difference disappeared: the tuned baseline reached an MAE of 1.11~m and the tuned proposed system 1.15~m. Per run, the tuned proposed system had the lower MAE in three of five runs, with a mean difference of $+0.03 \pm 0.22$~m, which is far smaller than its run-to-run spread. The two tuned systems are therefore equivalent in mean error.
+
+\begin{table*}[!t]
+\centering
+\caption{Localization performance under TechHub conditions (mean $\pm$ standard deviation across five runs; error SD, IQR, and within-distance shares pooled over 2{,}024 windows). The main comparison is between the two equally tuned systems.}
+\label{tab:main-results}
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{|l|c|c|c||c|c|}
+\hline
+ & \multicolumn{3}{c||}{\textbf{Default parameters}} & \multicolumn{2}{c|}{\textbf{Equally tuned}} \\
+\textbf{Metric} & \textbf{Baseline ($k = 3$)} & \textbf{Scout only (RSSI)} & \textbf{Proposed} & \textbf{Baseline} & \textbf{Proposed} \\
+\hline
+MAE (m) & $1.30 \pm 0.20$ & $1.37 \pm 0.29$ & $1.21 \pm 0.22$ & $1.11 \pm 0.15$ & $1.15 \pm 0.25$ \\
+RMSE (m) & $1.53 \pm 0.22$ & $1.55 \pm 0.26$ & $1.37 \pm 0.20$ & $1.29 \pm 0.20$ & $1.32 \pm 0.22$ \\
+Median error (m) & $1.19 \pm 0.29$ & $1.32 \pm 0.41$ & $1.13 \pm 0.32$ & $0.89 \pm 0.07$ & $1.05 \pm 0.34$ \\
+90th-percentile error (m) & $2.54 \pm 0.40$ & $2.35 \pm 0.41$ & $2.05 \pm 0.18$ & $2.12 \pm 0.44$ & $2.04 \pm 0.27$ \\
+Error SD (m) & 0.83 & 0.76 & 0.66 & 0.68 & 0.69 \\
+IQR (m) & 0.66--1.67 & 0.75--1.91 & 0.71--1.71 & 0.67--1.41 & 0.57--1.66 \\
+Within 1~m & 41\% & 39\% & 43\% & 60\% & 48\% \\
+Within 2~m & 82\% & 79\% & 87\% & 88\% & 87\% \\
+Zone accuracy & 70\% & 81\% & 71\% & 76\% & 69\% \\
+Fallback rate & -- & -- & 36\% & -- & 36\% \\
+Time per window (ms) & 0.04 & 0.80 & 0.99 & 0.04 & 1.01 \\
+\hline
+\end{tabular}
+\end{table*}
+
+The tuned systems differ in the shape of their error rather than in its average. The tuned baseline has the lower median error (0.89~m against 1.05~m) and places more estimates within 1~m (60\% against 48\%), while the tuned proposed system has a slightly lower 90th-percentile error (2.04~m against 2.12~m). This 90th-percentile difference is not consistent across runs (the proposed system was lower in two of five runs; mean difference $-0.08 \pm 0.60$~m), so neither system has a reliable advantage in large errors under these conditions. Fig.~\ref{fig:boxplot} and Fig.~\ref{fig:cdf} show the same picture. The tuned proposed system has slightly more very small errors (below about 0.7~m) and slightly fewer large ones (above about 2.2~m), while the tuned baseline has clearly more estimates between about 0.8~m and 2~m, which is where most estimates fall. Both tuned systems lie above the default baseline over most of the range.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/results/error_boxplot.pdf}
+\caption{Distribution of per-window localization error under TechHub conditions (2{,}024 windows per system, five runs pooled). Labels give the pooled median.}
+\label{fig:boxplot}
+\end{figure}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/results/error_cdf.pdf}
+\caption{Cumulative distribution of localization error under TechHub conditions.}
+\label{fig:cdf}
+\end{figure}
+
+\subsection{Effect of Temporal Memory}
+\label{sec:res-memory}
+
+Table~\ref{tab:memory} separates the effect of temporal memory from that of the coarse-to-fine design. Removing memory from the tuned proposed system raised its MAE from 1.15~m to 1.34~m and its median from 1.05~m to 1.35~m, so most of its accuracy comes from accumulating evidence across the windows of a stationary target. Giving the same memory to the tuned baseline left its MAE unchanged under TechHub conditions (1.11~m), because a $k$-NN estimate with $k = 5$--$9$ is already averaged over several neighbours. Without memory, the tuned proposed system was worse than the tuned baseline. The particle filter's memory is therefore not a source of unfair advantage over the tuned baseline; rather, it is what allows the proposed system to match it.
+
+\begin{table}[!t]
+\centering
+\caption{Effect of temporal memory on the tuned systems (errors in metres, mean of five runs).}
+\label{tab:memory}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{|l|c|c|c|c|}
+\hline
+ & \multicolumn{2}{c|}{\textbf{TechHub cond.}} & \multicolumn{2}{c|}{\textbf{Anchor loss}} \\
+\textbf{Tuned system} & \textbf{MAE} & \textbf{p90} & \textbf{MAE} & \textbf{p90} \\
+\hline
+Baseline & 1.11 & 2.12 & 1.31 & 2.48 \\
+Baseline + memory & 1.11 & 2.08 & 1.20 & 2.14 \\
+\hline
+Proposed (with memory) & 1.15 & 2.04 & 1.31 & 2.28 \\
+Proposed, no memory & 1.34 & 2.23 & 1.41 & 2.29 \\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{Performance by Test Position}
+
+Table~\ref{tab:per-position} breaks the results down by Test position. The tuned proposed system was better than the tuned baseline at four positions (P1, P4, P7, and P8) and worse at six. Its largest gain was at P7, in the interior of the trial area, where the Sniper ran in 98\% of windows and the error fell from 1.52~m to 0.44~m. A high Sniper rate did not guarantee a gain, however: at P6 and P9 the Sniper also ran in more than 90\% of windows, yet the tuned baseline was better. The CSI refinement thus helps strongly at some positions and not at others, and in this simulation the positions where it helps cannot be predicted from Anchor coverage alone. Overall, the proposed system fell back to the Scout in 36\% of windows ($\pm 14\%$ across runs), ranging from 1\% to 61\% by position.
+
+\begin{table}[!t]
+\centering
+\caption{MAE (m) by Test position under TechHub conditions (mean of five runs; bold marks the better of the two tuned systems; fallback rate of the tuned proposed system).}
+\label{tab:per-position}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{|c|c|c|c|c|c|}
+\hline
+\textbf{Pos.} & \textbf{$(x, y)$ (m)} & \textbf{Base.} & \textbf{Base.} & \textbf{Prop.} & \textbf{Fall-} \\
+ & & \textbf{$k = 3$} & \textbf{tuned} & \textbf{tuned} & \textbf{back} \\
+\hline
+P1 & (0.6, 0.6) & 0.82 & 1.00 & \textbf{0.81} & 59\% \\
+P2 & (3.0, 0.6) & 0.76 & \textbf{0.71} & 1.18 & 46\% \\
+P3 & (4.2, 0.6) & 1.30 & \textbf{1.01} & 1.12 & 58\% \\
+P4 & (1.8, 1.8) & 1.21 & 1.01 & \textbf{0.93} & 39\% \\
+P5 & (4.2, 1.8) & 1.21 & \textbf{0.85} & 1.21 & 21\% \\
+P6 & (0.6, 3.0) & 1.35 & \textbf{0.92} & 1.35 & 9\% \\
+P7 & (3.0, 3.0) & 1.97 & 1.52 & \textbf{0.44} & 2\% \\
+P8 & (0.6, 4.2) & 1.90 & 1.72 & \textbf{1.56} & 61\% \\
+P9 & (1.8, 4.2) & 1.48 & \textbf{1.30} & 1.66 & 1\% \\
+P10 & (4.2, 4.2) & 1.03 & \textbf{1.08} & 1.22 & 59\% \\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{Robustness under Disturbance}
+
+Fig.~\ref{fig:scenarios} compares the two tuned systems across all four scenarios, and Table~\ref{tab:robustness} lists the values.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figures/results/scenario_comparison.pdf}
+\caption{MAE (left) and 90th-percentile error (right) of the tuned baseline and tuned proposed systems in each scenario (bars: mean of five runs; whiskers: standard deviation).}
+\label{fig:scenarios}
+\end{figure*}
+
+\begin{table}[!t]
+\centering
+\caption{Robustness results for the tuned systems (mean of five runs; bold marks a difference that held in every run and exceeded its run-to-run spread).}
+\label{tab:robustness}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{|l|c|c|c|c|}
+\hline
+\textbf{Scenario} & \multicolumn{2}{c|}{\textbf{MAE (m)}} & \multicolumn{2}{c|}{\textbf{p90 (m)}} \\
+ & \textbf{Base.} & \textbf{Prop.} & \textbf{Base.} & \textbf{Prop.} \\
+\hline
+TechHub conditions & 1.11 & 1.15 & 2.12 & 2.04 \\
+Anchor loss & 1.31 & 1.31 & 2.48 & \textbf{2.28} \\
+Cross-device & 1.11 & 1.19 & 2.18 & 2.17 \\
+Low shadowing & 0.84 & 0.98 & \textbf{1.48} & 1.82 \\
+\hline
+$\Delta$MAE (Anchor loss) & 0.19 & 0.16 & -- & -- \\
+\hline
+\end{tabular}
+\end{table}
+
+\subsubsection{Anchor loss}
+With Anchor A3 unavailable for half of every Test position, both tuned systems reached the same MAE (1.31~m). The proposed system degraded slightly less ($\Delta$MAE 0.16~m against 0.19~m), and its 90th-percentile error was lower than the tuned baseline's in all five runs (2.28~m against 2.48~m; mean difference $-0.20 \pm 0.09$~m). This is the only advantage of the proposed system that was consistent across every run. The Scout accepts windows with a missing Anchor, and the fallback rule hands those windows to the Scout instead of refining them with incomplete CSI; the fallback rate rose to 51\% accordingly. The advantage does not hold against a baseline that is also given temporal memory, which reached 1.20~m MAE and 2.14~m 90th-percentile error under Anchor loss (Table~\ref{tab:memory}). Availability remained 100\% for every system.
+
+\subsubsection{Cross-device}
+Localizing a phone-class transmitter with the Beacon's radio map, the tuned proposed system's MAE was 1.19~m against 1.11~m for the tuned baseline, with equal 90th-percentile error (2.17~m against 2.18~m). The fallback rate rose to 74\%, because the phone's weaker signal left fewer Anchors above the Sniper's floor, so most of its windows were localized by the Scout. Neither system was consistently better.
+
+\subsection{Dependence on Environmental Clutter}
+
+Reducing shadowing from the measured 4.5~dB to 3~dB, the conditions of a less cluttered room, favoured the baseline. The tuned baseline reached an MAE of 0.84~m and a 90th-percentile error of 1.48~m, against 0.98~m and 1.82~m for the tuned proposed system, and it had the lower 90th-percentile error in all five runs. When RSSI and CSI fingerprints are already distinct, a direct fused $k$-NN uses both signals effectively and the coarse-to-fine split adds nothing. As shadowing increases to the TechHub level, the gap closes to equivalence, and under Anchor loss the proposed system holds a small advantage in large errors. The relative standing of the two designs therefore shifts toward the proposed system as conditions degrade, but within the conditions tested it never overtakes a fairly tuned baseline in mean error.
+
+\subsection{Coarse-Zone Accuracy and Scout Behaviour}
+
+The Scout's 95\% bounding box contained the true position in 99.6\% of windows, so the coarse stage almost never excluded the target from the Sniper's search space. The box covered on average 75\% of the trial area: in a $4.8 \times 4.8$~m area with four Anchors, RSSI alone narrows the search only moderately, which limits how much the coarse stage can help the fine stage. Zone accuracy was highest for the Scout alone (81\%), followed by the tuned baseline (76\%) and the tuned proposed system (69\%). Near the boundary between two quadrants, a refinement that moves an estimate a few tens of centimetres can move it across the boundary. No system reached the 90\% zone-accuracy target under TechHub conditions.
+
+\subsection{Processing Time and Availability}
+
+All systems produced an estimate for every window (100\% availability). The tuned proposed system took 1.01~ms per window on average (1.27~ms at the 95th percentile), against 0.04~ms for the baseline. Against a 1~s capture window, the added processing is about 0.1\% of the window, so both systems run comfortably in real time on the laptop Gateway, although the baseline is about 25 times cheaper.
+
+\subsection{Comparison with Related Studies}
+
+Table~\ref{tab:lit-benchmarks} places the results beside localization accuracies reported in the reviewed literature. The studies differ in hardware, room size, and protocol, and the present results are simulated with TechHub-measured propagation, so the table is a reference for scale rather than a direct ranking.
+
+\begin{table*}[!t]
+\centering
+\caption{Literature benchmarks for Wi-Fi localization accuracy.}
+\label{tab:lit-benchmarks}
+\footnotesize
+\begin{tabular}{|>{\raggedright\arraybackslash}p{3.4cm}|>{\raggedright\arraybackslash}p{2.2cm}|>{\raggedright\arraybackslash}p{4.6cm}|>{\raggedright\arraybackslash}p{5.6cm}|}
+\hline
+\textbf{Study} & \textbf{Signal} & \textbf{Reported accuracy} & \textbf{Setting} \\
+\hline
+Yang et al.~\cite{yang2013rssi2csi} (survey) & RSSI & About 3~m (50\%), 9~m (97\%) & Summary of RSSI-based systems on pervasive devices \\
+\hline
+Wu et al.~\cite{wu2012csi} (FILA) & CSI vs RSSI & Fingerprinting: 0.65~m vs 0.85~m (lab), 1.07~m vs 1.42~m (corridor); ranging median 0.45~m (lab) & Intel 5300 NIC, 3 APs, same testbed for both signals \\
+\hline
+Sharma et al.~\cite{sharma2022lumos} (Lumos) & RSSI & Median 1.5~m & Hidden IoT devices; user walks the room perimeter \\
+\hline
+Ju et al.~\cite{ju2025hidden} & RSSI & Mean 0.77~m & Hidden devices; handheld terminal moved through the room \\
+\hline
+Z\`aruba et al.~\cite{zaruba2007singleap} & RSSI & Mean 2.1~m & Single access point, walk-through \\
+\hline
+Juanite et al.~\cite{juanite2025groupo} & RSSI & WKNN mean 2.65~m; Random Forest 4.29~m & Bunzel Building corridor, Raspberry Pi node, 6 APs \\
+\hline
+\textbf{This study} & \textbf{RSSI + CSI} & \textbf{Tuned baseline MAE 1.11~m, median 0.89~m; tuned proposed MAE 1.15~m, median 1.05~m} & \textbf{Simulated TechHub, $4.8 \times 4.8$~m, 4 ESP32 Anchors, stationary target, TechHub-measured propagation} \\
+\hline
+\end{tabular}
+\end{table*}
+
+Both tuned systems are within the range reported for passive hidden-device localization (Lumos, 1.5~m median) without requiring a user to walk the room, and below the RSSI-only results of Z\`aruba et al.\ and of the earlier Bunzel Building study by Juanite et al., whose WKNN baseline is the same family of algorithm as this study's baseline. Neither reaches the sub-metre mean accuracy of FILA, which used research-grade multi-antenna network cards; the ESP32's single antenna limits the CSI to amplitude on one stream. FILA's CSI-over-RSSI gain compared a CSI method against an RSSI-only method; in this study the baseline already uses CSI, so the comparison isolates the \emph{structure} of the fusion rather than the value of CSI, and on that question no consistent gain was found.
+
+\subsection{Limitations of the Evaluation}
+
+Four limitations qualify these results. First, the comparison is simulated: the propagation model is measured in the TechHub, but the simulator's CSI is less stable than measured CSI (a median within-window stability of about 0.2 against about 0.75 on measured Captures), so the stability condition of the fallback rule was disabled and the CSI-based Sniper may be disadvantaged relative to real operation. Second, the Scout was not retuned in the equal-tuning protocol, so the proposed system received slightly less tuning than the baseline. Third, five runs are enough to detect only large, consistent differences; differences smaller than about 0.2~m in MAE cannot be resolved. Fourth, the measured Test-position session in the trial layout applies the same pipeline, parameters, tuning protocol, and metrics to real windows; its results take precedence over the simulated results reported here.
+
+\subsection{Evaluation of the Hypothesis}
+
+The hypothesis of Chapter~III stated that the proposed system would achieve lower localization error, improved estimate stability, and greater robustness under imperfect sensing conditions than the baseline. Comparing the two systems after equal tuning, under TechHub-measured conditions:
+
+\begin{enumerate}
+    \item \textbf{Lower localization error:} not supported. The tuned systems had equivalent MAE (1.15~m against 1.11~m; difference $+0.03 \pm 0.22$~m), and the tuned baseline had the lower median error and more estimates within 1~m. Against the literature-default baseline the proposed system was better (MAE 1.21~m against 1.30~m), but that advantage came from the baseline's untuned $k$.
+    \item \textbf{Improved estimate stability:} not supported. The error standard deviation was equal (0.69~m against 0.68~m).
+    \item \textbf{Greater robustness:} partially supported. Under Anchor loss the proposed system degraded slightly less ($\Delta$MAE 0.16~m against 0.19~m) and had a lower 90th-percentile error in every run, with 100\% availability. A baseline given the same temporal memory matched this robustness.
+\end{enumerate}
+
+In summary, the proposed system clearly improved on the literature-default baseline and, against a baseline tuned with equal care, reached comparable typical accuracy in simulation. Its advantage lies in reliability rather than typical error: it kept a lower worst-case error in every run when an Anchor failed, its standing relative to the baseline improved as conditions degraded, and it performed best at positions where the CSI refinement converges well. The tuned baseline remained preferable in a less cluttered environment and where processing speed matters most.

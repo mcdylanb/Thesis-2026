@@ -1,0 +1,241 @@
+\documentclass[12pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{times}
+\usepackage{setspace}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\setstretch{1.15}
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{CPE 3207L (CPE Research)}
+\rhead{Department of Computer Engineering}
+\cfoot{\thepage}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.65em}
+\setlength{\headheight}{14.5pt}
+\setlength{\emergencystretch}{2em}
+\newcommand{\entrytitle}[1]{\textbf{#1}}
+\newcommand{\location}[1]{\textit{#1}}
+
+\begin{document}
+
+\begin{center}
+    \textbf{CPE 3207L (CPE Research)}\hfill \textbf{Department of Computer Engineering}\\[1.2em]
+    \textbf{REVISION RESPONSE LOG}
+\end{center}
+
+\textbf{Date Evaluated:} June 9, 2026
+
+We extend our sincere gratitude to the panel for the thorough and thoughtful review of our manuscript. Your constructive criticism and insightful recommendations have been invaluable in refining our research. We have carefully addressed each of the points raised during the deliberation, implementing the necessary revisions to enhance the technical clarity, depth, and overall academic rigor of our study. This document outlines the specific changes and additions we have made in response to your guidance, ensuring that our work better addresses the requirements and objectives of the project.
+
+\textbf{GROUP LETTER:} M
+
+\textbf{PROJECT TITLE:} Comparative Analysis of RSSI--CSI Localization of Hidden IoT Devices in Cluttered Indoor Environments
+
+\textbf{RECOMMENDATION/ COMMENTS/ ANNOTATIONS:}
+
+\begin{enumerate}[leftmargin=*, label=\arabic*.]
+
+\item Change and shorten the title. Propose three new shortened titles based on the text.
+
+Thank you for this comment. We appreciate you taking the time to give this constructive criticism. We understand the need for this change because the previous title was lengthy and contained more descriptive detail than was necessary for a concise research title. We shortened the title to emphasize the comparative nature of the study while retaining the key technical elements of RSSI--CSI localization, hidden IoT devices, and cluttered indoor environments.
+
+The revised manuscript now uses the following title: \textit{Comparative Analysis of RSSI--CSI Localization of Hidden IoT Devices in Cluttered Indoor Environments}. Two additional shortened title options considered were: \textit{Hybrid RSSI--CSI Localization of Hidden IoT Devices in Cluttered Indoor Environments} and \textit{Low-Cost RSSI--CSI Localization for Hidden IoT Devices}. This change can be found on the title page of the revised manuscript (p.~1).
+
+\item Operationalize the terminologies used in the study.
+
+Thank you for this comment. We appreciate you taking the time to give this constructive criticism. We understand the need for this change because several terms used throughout the manuscript, such as hidden IoT device, wanted device, unwanted device, non-cooperative device, RSSI, CSI, and localization output, required clearer operational meaning within the scope of the experiment.
+
+We added a new subsection titled \textit{Operational Definition of Terms}. This subsection defines the key terms according to how they are used in the implementation and evaluation of the study. The added definitions clarify that the study treats a hidden IoT device as an unregistered stationary target, distinguishes wanted and unwanted devices using the authorized test inventory, defines non-cooperation as passive localization without association or authentication, and specifies the form of the localization output.
+
+\location{(Introduction, p.~2 -- new subsection added: ``Operational Definition of Terms''):}
+
+\begin{quote}
+For consistency in the implementation and evaluation of this study, the following terms are operationally defined:
+
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Hidden IoT device:} a Wi-Fi-enabled device treated as the localization target because it is not registered as part of the authorized test inventory and is placed at a stationary position during each trial.
+    \item \textbf{Wanted device:} a device whose identifier, test role, or assigned position is known to the operator before the capture window begins.
+    \item \textbf{Unwanted device:} a device whose presence is not part of the authorized test inventory and is therefore flagged as a target for detection, classification, and localization.
+    \item \textbf{Non-cooperative device:} a device that is localized through passively captured wireless observations without requiring association, authentication, or active participation with the sniffer mesh.
+    \item \textbf{RSSI:} the received signal strength value captured by an ESP32 anchor for each observed packet and used as a coarse indicator of proximity.
+    \item \textbf{CSI:} the channel state information amplitude pattern captured from Wi-Fi packets and used as a fine-grained indicator of channel behavior under multipath.
+    \item \textbf{Localization output:} the estimated coordinate, classification label, and performance log generated for each valid capture window.
+\end{itemize}
+\end{quote}
+
+This change can be found in the Introduction, under \textit{Operational Definition of Terms} (p.~2).
+
+\item Clearly delineate why the baseline system IPO is different from the proposed system IPO.
+
+Thank you for this comment. We appreciate you taking the time to give this constructive criticism. We understand the need for this change because the baseline and proposed IPO diagrams use the same general signal sources, which could make their methodological difference unclear if the distinction is not explicitly stated.
+
+We added a clarifying paragraph explaining that the difference between the two IPO frameworks occurs at the process level rather than at the input level. The baseline system receives passive RSSI and CSI observations and uses the fused feature set as one direct input to a final position estimator. In contrast, the proposed system assigns RSSI and CSI distinct roles by using RSSI to constrain the candidate area before CSI is applied for final refinement.
+
+\location{(Methodology, p.~6 -- paragraph added under ``Baseline System IPO''):}
+
+\begin{quote}
+The baseline IPO is therefore different from the proposed IPO at the process level rather than at the input level. Both systems receive passive RSSI and CSI observations from the same ESP32 anchors, but the baseline treats the fused feature set as one direct input to a final position estimator. The proposed system separates the functional role of each signal type by using RSSI to constrain the candidate area before CSI is applied for final refinement. This distinction is necessary because the related studies establish the usefulness of RSSI, CSI, and feature fusion, but they do not enumerate an implementation sequence identical to the present experimental setup.
+\end{quote}
+
+This change can be found in the Methodology, under \textit{Baseline System IPO}, after the paragraph introducing Fig.~1 in the manuscript (p.~6). The related conceptual figures are Fig.~1 and Fig.~2 in the revised manuscript.
+
+\item Address the validity of generated Algorithm 1 and explain how accurately it depicts the actual algorithm employed by Yang et al. and Li et al.
+
+Thank you for this comment. We appreciate you taking the time to give this constructive criticism. We understand the need for this change because Algorithm 1 could be misread as a direct reproduction of the exact algorithmic procedures used by Yang et al. and Li et al., even though Chapter 2 establishes their conceptual relevance rather than enumerating implementation steps identical to this study.
+
+We added a clarification before Algorithm 1 stating that the baseline algorithm is not presented as a verbatim reproduction of Yang et al. or Li et al. Rather, it is a reconstructed and literature-consistent baseline that operationalizes the signal-fusion logic supported by those studies within the ESP32 anchor, laptop gateway, and capture-window constraints of the present research.
+
+\location{(Methodology, p.~6 -- paragraph added before Algorithm 1):}
+
+\begin{quote}
+Algorithm 1 is not presented as a verbatim reproduction of the algorithms used by Yang et al.\ (2013) or Li et al.\ (2024). Rather, it is a reconstructed baseline that operationalizes the signal-fusion logic supported by those studies within the hardware, gateway, and capture-window constraints of this research. Its validity is limited to representing a literature-consistent direct RSSI+CSI comparison model, not to claiming procedural identity with the cited works.
+\end{quote}
+
+This change can be found in the Methodology, under \textit{Baseline System (From Related Studies): Algorithm Flow}, immediately before the baseline implementation description and Algorithm 1 (p.~6).
+
+\item Describe in detail how to empirically measure the non-functional requirements to compare the baseline system IPO versus the proposed system IPO.
+
+Thank you for this comment. We appreciate you taking the time to give this constructive criticism. We understand the need for this change because the non-functional requirements were previously listed, but the manuscript needed to state how each requirement would be measured empirically during the comparative evaluation.
+
+We added a paragraph after the non-functional requirements list explaining the empirical measurement procedure for low cost, reproducibility, robustness, efficiency, and maintainability. Low cost will be documented through the bill of materials and number of commodity nodes. Reproducibility will be measured through repeated trials and inter-trial stability. Robustness will be measured through successful estimate rate, packet sufficiency rate, and error escalation under disturbed conditions. Efficiency will be measured using end-to-end latency and processing time per capture window. Maintainability will be assessed through the separation of capture, preprocessing, localization, and logging modules.
+
+\location{(Methodology, p.~12 -- paragraph added after the non-functional requirements list):}
+
+\begin{quote}
+These non-functional requirements will be measured empirically during the same trials used for localization comparison. Low cost will be documented through the bill of materials and the number of commodity nodes deployed. Reproducibility will be measured through repeated trials at the same target coordinates and summarized using variance, median error, and inter-trial estimate stability. Robustness will be measured by comparing successful estimate rate, packet sufficiency rate, and error escalation under normal and disturbed conditions. Efficiency will be measured using end-to-end latency and processing time per capture window recorded at the gateway. Maintainability will be assessed through the separation of capture, preprocessing, localization, and logging modules and by documenting whether each module can be tested or modified without changing the entire pipeline.
+\end{quote}
+
+This change can be found in the Methodology, under \textit{Non-Functional Requirements} (p.~12).
+
+\item Explicitly describe the approach used to accurately distinguish between wanted and unwanted devices, particularly when they are in close proximity.
+
+Thank you for this comment. We appreciate you taking the time to give this constructive criticism. We understand the need for this change because the study concerns hidden or unwanted devices, but the manuscript needed a clearer procedure for distinguishing them from wanted devices, especially when multiple devices are observed in close proximity.
+
+We added a device distinction procedure explaining that the gateway maintains an authorized-device list containing the identifiers and test roles of wanted devices. Observed packets are grouped by available device identifier and timing behavior. Sources matching the authorized list are tagged as wanted, while unlisted sources or assigned hidden targets are tagged as unwanted. For close-proximity cases, the system maintains separate packet groups per identifier and compares RSSI and CSI observations across anchors before assigning localization results to each device group.
+
+\location{(Methodology, p.~10 -- paragraph added after the functional requirements list):}
+
+\begin{quote}
+Device distinction is performed before localization output is finalized. The gateway maintains an authorized-device list containing the identifiers and test roles of wanted devices. During each capture window, observed packets are grouped by available device identifier and timing behavior. If an observed source matches the authorized-device list, it is tagged as wanted; if it is not listed or is assigned as the hidden target for the trial, it is tagged as unwanted. When wanted and unwanted devices are in close proximity, the system distinguishes them by maintaining separate packet groups per identifier and by comparing their RSSI and CSI observations across anchors before assigning the localization result to the corresponding device group.
+\end{quote}
+
+\location{(Methodology, p.~11 -- paragraph added under ``Operational Device Classification Logic and Algorithmic Mapping''):}
+
+\begin{quote}
+\textbf{Multi-device isolation protocol.} Close physical proximity does not automatically merge two devices into one localization target. The gateway prevents signal blending through a separate packet-grouping procedure before RSSI and CSI features are fused. First, every incoming tuple is appended to a per-identifier queue keyed by normalized identifier and anchor. Second, each queue is divided into short synchronized capture windows so that observations from different anchors correspond to the same time interval. Third, the gateway rejects mixed windows in which two identifiers alternate too quickly or where packet identifiers are missing beyond the configured confidence rule. Fourth, RSSI and CSI summaries are computed per identifier, not per room-wide packet pool. Fifth, when a wanted and unwanted device are adjacent, the wanted device group is filtered out after authorization matching, while the unwanted group remains eligible for localization if it satisfies the non-cooperative, hidden or low-visibility, and stationary checks. Finally, the coordinate estimate is written back to the same device-group key used during classification, ensuring that the final localization output is assigned to the correct source rather than to the strongest nearby transmitter.
+\end{quote}
+
+This change can be found in the Methodology, after the functional requirements list (p.~10) and under \textit{Operational Device Classification Logic and Algorithmic Mapping} (p.~11).
+
+\item Show the classification of devices into wanted and unwanted categories within the methodology and as part of the output.
+
+Thank you for this comment. We appreciate you taking the time to give this constructive criticism. We understand the need for this change because device classification must be visible not only as a processing step, but also as part of the system output used for evaluation.
+
+We added a functional requirement requiring the system to classify observed devices as wanted or unwanted based on the authorized device list used in the trial. We also clarified that each valid output record contains the device category, estimated coordinate, localization mode used, packet sufficiency indicators, latency, and evaluation metrics. The controlled testing section was also expanded to include wanted and unwanted devices placed at separate and close-proximity positions.
+
+\location{(Methodology, p.~10 -- item added under ``Functional Requirements''):}
+
+\begin{quote}
+It must classify observed devices as wanted or unwanted based on the authorized device list used in the trial.
+\end{quote}
+
+\location{(Methodology, p.~10 -- output clarification paragraph added):}
+
+\begin{quote}
+The output of each valid capture window is therefore not limited to a coordinate estimate. Each output record contains the device category, the estimated coordinate, the localization mode used, packet sufficiency indicators, latency, and evaluation metrics needed for comparison. The final study output consists of comparative performance tables and logged localization results for the baseline and proposed systems under identical test conditions.
+\end{quote}
+
+\location{(Methodology, p.~13 -- controlled testing condition added):}
+
+\begin{quote}
+trials with wanted and unwanted devices placed at separate and close-proximity positions.
+\end{quote}
+
+These changes can be found in the Methodology, under \textit{Functional Requirements} and the output clarification paragraph (p.~10), and under \textit{Testing and Validation Plan} (p.~13).
+
+\item Clarify the output of the study and indicate the form and nature of the results.
+
+Thank you for this comment. We appreciate you taking the time to give this constructive criticism. We understand the need for this change because the output of the study must align with the study objectives and must not be limited to a general statement that the system produces a location estimate.
+
+We clarified that the output of each valid capture window includes the device category, estimated coordinate, localization mode, packet sufficiency indicators, latency, and evaluation metrics. We also stated that the final study output consists of comparative performance tables and logged localization results for the baseline and proposed systems under identical test conditions. This clarification aligns the output with the evaluation criteria of MAE, RMSE, latency, stability, availability, and robustness.
+
+\location{(Methodology, p.~10 -- output clarification paragraph added):}
+
+\begin{quote}
+The output of each valid capture window is therefore not limited to a coordinate estimate. Each output record contains the device category, the estimated coordinate, the localization mode used, packet sufficiency indicators, latency, and evaluation metrics needed for comparison. The final study output consists of comparative performance tables and logged localization results for the baseline and proposed systems under identical test conditions.
+\end{quote}
+
+\location{(Methodology, p.~14 -- metric statement retained in final comparative validation):}
+
+\begin{quote}
+Comparative MAE, RMSE, latency, stability, availability, and robustness indicators will be summarized. Validation will be achieved if the proposed system shows improved or more reliable localization performance without unacceptable operational cost under real-world conditions.
+\end{quote}
+
+This change can be found in the Methodology, after the functional requirements list (p.~10), and in the IRL comparative validation metrics section (p.~14).
+
+\item Provide elaborate discussions on device detection and identification considering various test and use cases.
+
+Thank you for this comment. We appreciate you taking the time to give this constructive criticism. We understand the need for this change because device detection and identification must be evaluated under more than one idealized condition. The manuscript needed to show how the system behaves when wanted devices, unwanted devices, simultaneous devices, and close-proximity devices are present.
+
+We added a discussion explaining that device detection and identification will be evaluated using four controlled cases: one wanted device only, one unwanted hidden device only, simultaneous wanted and unwanted devices, and close-proximity placement where both devices transmit within the same observation period. We also added a new IRL testing step titled \textit{Device Detection and Classification Trial}. This step describes the use of the authorized-device list, repeated capture windows, wanted and unwanted device groups, and close-proximity wanted--unwanted pairs.
+
+\location{(Methodology, p.~13 -- paragraph added under ``Testing and Validation Plan''):}
+
+\begin{quote}
+Device detection and identification will be evaluated as part of the same controlled testing process. The test cases will include: one wanted device only, one unwanted hidden device only, simultaneous wanted and unwanted devices, and close-proximity placement where both devices transmit within the same observation period. For each case, the gateway will compare observed device identifiers against the authorized-device list, separate packet groups by identifier and capture window, and assign each group a wanted or unwanted classification label before localization results are logged. Classification parameters will include authorization status, cooperation status, visibility status, and stationarity during the trial. Thus, a device may be classified as wanted-cooperative, wanted-non-cooperative, unwanted-visible, or unwanted-hidden, depending on the test role assigned before the run.
+\end{quote}
+
+\location{(Methodology, p.~14 -- Step 2A added under ``Real-World (IRL) Testing''):}
+
+\begin{quote}
+\textbf{Step 2A: Device Detection and Classification Trial} \\
+\textit{Purpose:} To verify that the system can distinguish wanted and unwanted devices before localization performance is interpreted. \\
+\textit{Procedure:} The authorized-device list will be loaded into the gateway before each run. Wanted devices, unwanted devices, and close-proximity wanted--unwanted pairs will then be observed across repeated capture windows. The gateway will classify each observed device group according to authorization status, cooperation status, visibility status, and stationarity. \\
+\textit{Expected Outcomes:} Wanted devices should be tagged as authorized sources, while hidden or unregistered sources should be tagged as unwanted targets for localization. Close-proximity devices should remain separated by identifier and capture-window grouping before their location estimates are computed. \\
+\textit{Metrics and Validation:} Classification accuracy, false wanted rate, false unwanted rate, missed detection rate, and correct device-to-location assignment rate will be recorded. Validation will require that classification labels and localization outputs correspond to the correct device group.
+\end{quote}
+
+These changes can be found in the Methodology, under \textit{Testing and Validation Plan} (p.~13) and \textit{Real-World (IRL) Testing}, Step 2A (p.~14).
+
+\item Aside from device detection, properly discuss how the different classification parameters are applied in classifying devices.
+
+Thank you for this comment. We appreciate you taking the time to give this constructive criticism. We understand the need for this change because classification in this study is not limited to detecting whether a device exists; it also depends on how the device is categorized according to authorization, cooperation, visibility, and stationarity.
+
+We added classification parameters to the controlled testing procedure and IRL testing procedure. The revised manuscript now states that observed devices will be classified according to authorization status, cooperation status, visibility status, and stationarity during the trial. It also provides examples of possible categories, including wanted-cooperative, wanted-non-cooperative, unwanted-visible, and unwanted-hidden. The Step 2A testing procedure records classification accuracy, false wanted rate, false unwanted rate, missed detection rate, and correct device-to-location assignment rate.
+
+\location{(Methodology, p.~11 -- paragraphs and table added under ``Operational Device Classification Logic and Algorithmic Mapping''):}
+
+\begin{quote}
+Early-stage device classification is performed at the Laptop (Centralized Gateway) before the heavier localization stages are executed. Its purpose is to reduce unnecessary computational overhead by filtering trusted or irrelevant traffic before invoking the Mixture Density Network (MDN), Differential Channel Frequency Response (D-CFR) processing, and Particle Filter refinement. The gateway therefore treats classification as a first-pass security and data-selection layer: every passive packet tuple is first assigned to a device group, then each group is evaluated according to authorization, cooperation, visibility, and stationarity before it is allowed to enter the localization pipeline.
+
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Authorization:} wanted devices are identified through a match with the authorized inventory and assigned trial role, while unlisted, mismatched, randomized, or assigned hidden targets are treated as unwanted.
+    \item \textbf{Cooperation:} cooperative devices show ordinary association or reassociation behavior, while non-cooperative devices are only passively observable and do not actively participate with the sniffer mesh.
+    \item \textbf{Visibility:} visible devices appear in ordinary Wi-Fi listings, beacon/SSID records, or stable association records, while hidden or low-visibility devices are absent from normal listings but remain RF-observable through passive packet observations.
+    \item \textbf{Stationarity:} stationary devices maintain low RSSI variance and high D-CFR cross-window correlation, while transient or mobile devices show high variance, low correlation, and shifting dominant anchor observations.
+    \item \textbf{Localization eligibility:} only unwanted, non-cooperative, hidden or low-visibility, stationary groups with sufficient packet observations are forwarded to MDN and Particle Filter processing.
+\end{itemize}
+\end{quote}
+
+\location{(Methodology, p.~14 -- Step 2A added under ``Real-World (IRL) Testing''):}
+
+\begin{quote}
+\textbf{Step 2A: Device Detection and Classification Trial} \\
+\textit{Procedure:} The authorized-device list will be loaded into the gateway before each run. Wanted devices, unwanted devices, and close-proximity wanted--unwanted pairs will then be observed across repeated capture windows. The gateway will classify each observed device group according to authorization status, cooperation status, visibility status, and stationarity. \\
+\textit{Metrics and Validation:} Classification accuracy, false wanted rate, false unwanted rate, missed detection rate, and correct device-to-location assignment rate will be recorded. Validation will require that classification labels and localization outputs correspond to the correct device group.
+\end{quote}
+
+These changes can be found in the Methodology, under \textit{Operational Device Classification Logic and Algorithmic Mapping} (p.~11), \textit{Testing and Validation Plan} (p.~13), and \textit{Real-World (IRL) Testing}, Step 2A (p.~14).
+
+\item Remove any conference or proceedings articles and replace them with or suggest peer-reviewed journal equivalents where necessary.
+
+Thank you for this comment. We appreciate you taking the time to give this constructive criticism. We understand the need for this change because the reference list needed to prioritize peer-reviewed journal literature and avoid reliance on conference or proceedings articles where journal-based sources could support the same claims.
+
+We removed the conference and proceedings entries from the revised reference file and adjusted the affected citations in the Introduction, Review of Related Literature, Methodology, and Summary sections. The manuscript now relies on journal sources already included in the reference list, including Ju et al. (2025), Li et al. (2024), Yang et al. (2021), Yang et al. (2013), Wu et al. (2013), Leitch et al. (2023), Mottakin et al. (2024), and Reyes et al. (2025). These changes can be found in the Introduction (p.~1), Review of Related Literature (pp.~3--4), Methodology (pp.~5 and 11), Summary (p.~15), and References (pp.~15--16) of the revised manuscript.
+
+\end{enumerate}
+
+\end{document}

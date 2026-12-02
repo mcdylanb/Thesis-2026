@@ -1,0 +1,21 @@
+# LaTeX build files
+*.aux
+*.log
+*.fdb_latexmk
+*.fls
+*.out
+*.toc
+*.lof
+*.lot
+*.bbl
+*.blg
+*.synctex.gz
+*.nlo
+*.nls
+*.ilg
+thesis.pdf
+
+# Signed forms (Appendices D and E): kept out of this public repo.
+# They are in thesis/latex/prism-uploads/ and in the Prism upload zip.
+Figs/acceptance.pdf
+Figs/counsels.pdf

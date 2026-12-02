@@ -1,0 +1,217 @@
+\section{Experimental Setup and Testing}
+\label{sec:setup}
+
+This chapter describes the testbed, hardware, software, and procedures used to evaluate the baseline and proposed systems. Chapter~III defined the design and the planned evaluation; this chapter records the configuration that was actually deployed in the TechHub, how the TechHub radio environment was measured, and how the two systems were tested against each other.
+
+\subsection{Experimental Environment}
+
+All measurements were taken in the TechHub of the USC-TC Bunzel Building, a $12 \times 6$~m classroom with concrete walls, metal furniture, and desks at a height of 77~cm. The room floor is laid with $60 \times 60$~cm tiles, which were used as the coordinate reference for every Anchor, Reference point, and Test position.
+
+The environment was characterized first with four Anchors at the room corners (Section~\ref{sec:setup-calibration}). That session showed that a position needs at least three Anchors within about 4~m to be heard above the Sniper's $-80$~dBm floor (Section~\ref{sec:res-calibration}); with corner Anchors, almost no position in the $12 \times 6$~m room met this condition. The trial area was therefore reduced to a $4.8 \times 4.8$~m square ($8 \times 8$ tiles) inside the TechHub, with the four Anchors placed on stands in a 2.4~m square, 1.2~m in from every edge. This placement keeps every position of the trial area within reach of at least three Anchors. Table~\ref{tab:trial-layout} lists the coordinates of the trial layout.
+
+\begin{table}[!t]
+\centering
+\caption{Trial layout in the TechHub ($4.8 \times 4.8$~m area; coordinates in metres from one corner of the area).}
+\label{tab:trial-layout}
+\footnotesize
+\begin{tabular}{|>{\raggedright\arraybackslash}p{1.9cm}|>{\raggedright\arraybackslash}p{5.5cm}|}
+\hline
+\textbf{Element} & \textbf{Positions} \\
+\hline
+Anchors A1--A4 & A1 (1.2, 3.6), A2 (3.6, 3.6), A3 (3.6, 1.2), A4 (1.2, 1.2) \\
+\hline
+Reference points & 21 points on a 1.2~m lattice, $x, y \in \{0, 1.2, 2.4, 3.6, 4.8\}$, excluding the four Anchor spots \\
+\hline
+Test positions P1--P10 & P1 (0.6, 0.6), P2 (3.0, 0.6), P3 (4.2, 0.6), P4 (1.8, 1.8), P5 (4.2, 1.8), P6 (0.6, 3.0), P7 (3.0, 3.0), P8 (0.6, 4.2), P9 (1.8, 4.2), P10 (4.2, 4.2) \\
+\hline
+Coarse zones Z1--Z4 & Four $2.4 \times 2.4$~m quadrants, one per Anchor \\
+\hline
+\end{tabular}
+\end{table}
+
+Test positions are held out: each lies at the centre of a 1.2~m cell, 0.85~m from the nearest Reference point and Anchor, and none is used to build the radio map or to train the Scout. This follows the evaluation protocol of the Horus system~\cite{youssef2005horus}, in which test locations never coincide with training locations, and prevents the fingerprinting methods from scoring well by coincidence.
+
+\subsection{Hardware Setup}
+
+The deployed system uses six ESP32 boards and one laptop (Table~\ref{tab:hardware}). Each Anchor and the Beacon stand at the same 77~cm height, so the geometry is treated as two-dimensional.
+
+\begin{table}[!t]
+\centering
+\caption{Hardware components and roles.}
+\label{tab:hardware}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{2.3cm}|c|>{\raggedright\arraybackslash}p{4.5cm}|}
+\hline
+\textbf{Component} & \textbf{Qty} & \textbf{Role} \\
+\hline
+ESP32 Anchors (A1--A4) & 4 & Passive sniffers on a fixed 2.4~GHz channel; emit one Record (source MAC, timestamp, RSSI, CSI amplitudes, Anchor ID) per observed frame \\
+\hline
+ESP32 Relay & 1 & Receives Anchor Records over ESP-NOW and forwards them to the Gateway over Wi-Fi UDP (USB serial as fallback) \\
+\hline
+ESP32 Beacon & 1 & Battery-powered target that transmits at a steady rate from a fixed MAC address; used for calibration and as the hidden target \\
+\hline
+Laptop (Centralized Gateway) & 1 & Receives the Relay stream, writes Captures, runs preprocessing, both localization pipelines, and evaluation \\
+\hline
+5~V power banks, stands & -- & Anchor and Beacon power; Anchor mounting at 77~cm \\
+\hline
+\end{tabular}
+\end{table}
+
+Data flow from the Anchors to the Gateway passes through the Relay: each Anchor transmits its Records over ESP-NOW, and the Relay joins the trial network and forwards the combined stream to the Gateway at a fixed IP address over UDP. The Beacon never associates with the trial network or with any Anchor; it is observed only through the frames it transmits, which matches the non-cooperative condition of Chapter~I. Every Anchor and the Beacon are powered from standard 5~V power banks; a high-voltage power bank used on one Anchor during the first Calibration day caused intermittent faults and was not used again (Appendix~H).
+
+\subsection{Software Setup}
+
+The software consists of the Anchor, Relay, and Beacon firmware and a Python gateway pipeline. Table~\ref{tab:software-params} lists the parameters that both localization systems share and those specific to each.
+
+\begin{itemize}
+    \item \textbf{Firmware:} promiscuous capture on a fixed channel at the Anchors, ESP-NOW-to-UDP forwarding at the Relay, and steady transmission at the Beacon.
+    \item \textbf{Ingestion and parsing:} the Gateway lands the Relay stream as per-Anchor Captures, validates field counts, and counts and skips malformed lines instead of stopping the Capture.
+    \item \textbf{Windowing:} Records from all Anchors are grouped into fixed 1~s capture windows timed by the Gateway's clock. The ESP32 clocks are not synchronized, so the Gateway clock is the common time base. A window is \emph{sufficient} when at least three Anchors hold a Record of the target.
+    \item \textbf{Radio map:} one feature vector per (Reference point, Anchor), built from the Calibration session's windows.
+    \item \textbf{Localizers:} the $k$-NN baseline, the MDN Scout, and the Scout-plus-Sniper proposed pipeline, all reading the same windows and the same radio map.
+    \item \textbf{Evaluation harness:} scores every localizer on the same Test-position windows against ground truth and reports the metrics of Section~\ref{sec:setup-metrics}.
+\end{itemize}
+
+\begin{table}[!t]
+\centering
+\caption{Localization parameters.}
+\label{tab:software-params}
+\footnotesize
+\begin{tabular}{|l|>{\raggedright\arraybackslash}p{4.6cm}|}
+\hline
+\textbf{Parameter} & \textbf{Value} \\
+\hline
+Capture window & 1~s, Gateway clock \\
+Sufficient window & $\geq 3$ Anchors with a target Record \\
+\hline
+\multicolumn{2}{|l|}{\textit{Baseline (direct RSSI+CSI)}} \\
+\hline
+Method & $k$-NN, inverse-distance weighted (WKNN~\cite{juanite2025groupo}); $k = 3$ default (RADAR~\cite{bahl2000radar}), tuned per Section~\ref{sec:setup-tuning} \\
+Features & Per-Anchor RSSI (z-scored within the window~\cite{kjaergaard2008hyperbolic}) concatenated with D-CFR, each block given equal weight \\
+\hline
+\multicolumn{2}{|l|}{\textit{Proposed (coarse-to-fine)}} \\
+\hline
+Scout & MDN on RSSI; 95\% probability bounding box \\
+Sniper & Particle filter, 500 particles, D-CFR Pearson similarity; $\sigma = 2$, jitter 0.3~m default, tuned per Section~\ref{sec:setup-tuning} \\
+Sniper-ready Anchor & $\geq 3$ valid CSI Records and RSSI $\geq -80$~dBm \\
+Fallback & Scout estimate when fewer than 3 Anchors are Sniper-ready \\
+\hline
+\end{tabular}
+\end{table}
+
+The baseline's default parameters follow the literature: $k = 3$ is the setting found effective by RADAR~\cite{bahl2000radar}, and inverse-distance weighting of the neighbours follows the WKNN form applied in the same building by Juanite et al.~\cite{juanite2025groupo}. Z-scoring the RSSI of the Anchors within each window removes a transmitter's constant gain offset; it applies, in decibel form, the idea behind the relative (ratio) fingerprints of Kj{\ae}rgaard and Munk~\cite{kjaergaard2008hyperbolic}, which describe a position by how the Anchors compare with each other rather than by their absolute readings, and the fused RSSI and CSI feature set follows the signal-fusion direction of Yang et al.~\cite{yang2013rssi2csi} and Li et al.~\cite{li2024efficient}. Both systems read identical windows, so any difference in their results comes from the localization method alone.
+
+\subsubsection{Equal tuning of both systems}
+\label{sec:setup-tuning}
+A default taken from another testbed can disadvantage a baseline in a new layout, and a comparison in which only the proposed system is tuned would overstate its advantage. Both systems were therefore tuned with the same protocol, using the calibration session only and never the Test positions: leave-one-Reference-point-out, in which each Reference point in turn is removed from the radio map and its calibration windows are localized as if it were an unseen position. The setting with the lowest mean error over all held-out points is kept. For the baseline, $k$ is chosen from $\{1, 3, 5, 7, 9\}$. For the proposed system, the Sniper's similarity temperature $\sigma \in \{0.5, 1, 2, 4, 8\}$, its per-window particle jitter $\in \{0.1, 0.3, 0.6\}$~m, and the minimum number of Sniper-ready Anchors $\in \{2, 3\}$ are chosen jointly. The Scout's network was not retuned per held-out point, because doing so requires retraining the MDN for every fold; this leaves the proposed system with slightly less tuning than the baseline.
+
+\subsubsection{Comparison arms}
+\label{sec:setup-arms}
+The proposed Sniper carries its particle set from one window to the next for a stationary target, while the $k$-NN baseline estimates each window independently. To separate the effect of this temporal memory from the effect of the coarse-to-fine design, two further arms were evaluated on the same windows: the baseline with the same memory (its estimate is the running mean of its estimates since the start of the Test position), and the proposed system without memory (the particle filter re-initialised every window). Table~\ref{tab:arms} lists all arms.
+
+\begin{table}[!t]
+\centering
+\caption{Evaluated localizers.}
+\label{tab:arms}
+\footnotesize
+\begin{tabular}{|>{\raggedright\arraybackslash}p{2.5cm}|>{\raggedright\arraybackslash}p{5.0cm}|}
+\hline
+\textbf{Arm} & \textbf{Description} \\
+\hline
+Baseline ($k = 3$) & $k$-NN with the RADAR default \\
+Baseline (tuned) & $k$-NN with $k$ chosen on the calibration session \\
+Baseline (tuned) + memory & Tuned baseline, running mean over the Test position \\
+Scout only & MDN Scout's estimate (the fallback output) \\
+Proposed (default) & Scout + Sniper with $\sigma = 2$, jitter 0.3~m, 3 Anchors \\
+Proposed (tuned) & Scout + Sniper with parameters chosen on the calibration session \\
+Proposed (tuned), no memory & Tuned proposed, particle filter reset every window \\
+\hline
+\end{tabular}
+\end{table}
+
+The main comparison is between the two tuned arms, because they received the same tuning protocol.
+
+\subsection{TechHub Calibration Session}
+\label{sec:setup-calibration}
+
+The Calibration Session measured the radio environment of the TechHub. It was held on 29--30 October 2026 with the four Anchors at the room corners and the Beacon placed at 62 Reference points on a 1.2~m lattice covering the full $12 \times 6$~m room. At each point the Beacon stayed still for a median of 6.4~min; the first 30~s were discarded and the next 4~min were kept, so every point carries equal weight. The room was otherwise empty apart from the researchers. The full procedure, timeline, and data-quality notes are given in Appendix~H.
+
+From this session the Gateway fitted a log-distance path-loss model to the median Beacon RSSI of every (Reference point, Anchor) pair that heard the Beacon (222 pairs):
+\begin{equation}
+    \mathrm{RSSI}(d) = P_0 - 10\, n \log_{10}(d) + X_\sigma,
+    \label{eq:pathloss}
+\end{equation}
+where $d$ is the distance in metres, $P_0$ is the RSSI at 1~m, $n$ is the path-loss exponent, and $X_\sigma$ is zero-mean shadowing with standard deviation $\sigma$. The fitted values are $P_0 = -66.4$~dBm, $n = 2.29$, and $\sigma = 4.5$~dB (Section~\ref{sec:res-calibration}). These measured values parameterize the simulation-based evaluation below.
+
+\subsection{Simulation-Based Evaluation Setup}
+\label{sec:setup-sim}
+
+The comparative evaluation was carried out on the trial layout of Table~\ref{tab:trial-layout} using the project's spatial simulator, which generates Captures in exactly the format the Gateway records from the Anchors. The same preprocessing, radio-map, and localization code then processes simulated and measured Captures alike.
+
+The simulator models RSSI with the log-distance model of Eq.~\eqref{eq:pathloss}, using the values measured in the TechHub, plus shadowing fixed per (Anchor, position) and per-packet noise. CSI amplitudes are modelled with image sources up to four wall reflections, so that the D-CFR fingerprint varies with position as in a multipath room. Table~\ref{tab:sim-params} lists the parameters. The Sniper's within-window D-CFR stability threshold of 0.6 was sized on measured Captures; the simulator's D-CFR does not reproduce that stability (its median within-window stability is about 0.2), so at 0.6 no simulated window would be Sniper-ready. The threshold was therefore set to zero for the simulated windows; all other Sniper-readiness conditions of Table~\ref{tab:software-params} apply unchanged.
+
+\begin{table}[!t]
+\centering
+\caption{Simulation parameters.}
+\label{tab:sim-params}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{3.1cm}|>{\raggedright\arraybackslash}p{2.2cm}|>{\raggedright\arraybackslash}p{1.9cm}|}
+\hline
+\textbf{Parameter} & \textbf{Value} & \textbf{Source} \\
+\hline
+RSSI at 1~m, $P_0$ & $-66.4$~dBm & TechHub fit \\
+Path-loss exponent, $n$ & 2.29 & TechHub fit \\
+Shadowing, $\sigma$ & 4.5~dB & TechHub fit \\
+Per-packet RSSI noise & 2.0~dB & Design default \\
+Receiver sensitivity & $-95$~dBm & Design default \\
+Wall reflection coefficient & 0.8 & Design default \\
+Reflection order & 4 & Design default \\
+Beacon rate & 20~frames/s & Beacon firmware \\
+Ambient devices & 2 sporadic & Trial layout \\
+Calibration dwell & 30~s per Reference point & Protocol \\
+Test dwell & 40~s per Test position & Protocol \\
+\hline
+\end{tabular}
+\end{table}
+
+Each run consists of a calibration session (the Beacon at all 21 Reference points) followed by a test session (the target at P1--P10). The radio map and the Scout are built from the calibration session only. Every scenario was repeated with five independent random seeds; a seed changes the shadowing pattern, the packet noise, and the Scout's training, so the spread across seeds shows how much each result depends on a particular realization of the room.
+
+\subsection{Test Procedures}
+
+Four test scenarios were run, each with both systems processing the same windows (Table~\ref{tab:scenarios}).
+
+\begin{table}[!t]
+\centering
+\caption{Test scenarios (five seeds each).}
+\label{tab:scenarios}
+\footnotesize
+\begin{tabular}{|>{\raggedright\arraybackslash}p{1.7cm}|>{\raggedright\arraybackslash}p{5.7cm}|}
+\hline
+\textbf{Scenario} & \textbf{Condition} \\
+\hline
+TechHub conditions & Beacon at P1--P10 under the measured TechHub propagation model; the main comparison \\
+\hline
+Anchor loss & As above, with Anchor A3 unavailable from 10~s to 30~s of every 40~s Test position \\
+\hline
+Cross-device & A phone-class transmitter (lower transmit power and a different CSI response) at P1--P10, localized with the radio map built from the Beacon \\
+\hline
+Low shadowing & As the TechHub conditions, with shadowing reduced to 3~dB, to test how the comparison depends on environmental clutter \\
+\hline
+\end{tabular}
+\end{table}
+
+\subsubsection{Localization accuracy test}
+At each Test position the target transmitted for 40~s, giving about 40 capture windows per position and about 400 per run. Each localizer produced one estimate per window, which was compared with the known Test position.
+
+\subsubsection{Disturbance test}
+To test robustness, Anchor A3 was removed for 20~s of every Test position, so that half of each position's windows were captured by only three Anchors. The change in MAE relative to the undisturbed scenario, $\Delta$MAE (Appendix~F), measures how much each system degrades.
+
+\subsubsection{Cross-device test}
+Radio maps are usually built with one device and used to localize another. The cross-device test localizes a transmitter with a different power and CSI response using the Beacon's radio map, following the protocol of Chapter~III.
+
+\subsection{Performance Metrics}
+\label{sec:setup-metrics}
+
+Each system is scored on every window with the Euclidean error between its estimate and the ground truth. From these errors, the evaluation reports MAE and RMSE (Appendix~F), the median and 90th-percentile error, the standard deviation of the error as the measure of estimate stability, the share of estimates within 1~m and 2~m, coarse-zone accuracy (the share of estimates that fall in the correct quadrant), availability (the share of windows with an estimate), processing time per window, and, for the proposed system, the fallback rate (the share of windows in which the Sniper did not run). Results are reported as the mean and standard deviation across the five seeds unless stated otherwise. Because consecutive windows of one Test position are not independent, especially for a localizer with temporal memory, comparisons between systems are made per run: for each seed the two systems' errors are differenced, and the mean and standard deviation of that difference and the number of runs in which each system was better are reported. A difference smaller than its run-to-run standard deviation is treated as no difference.

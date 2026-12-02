@@ -157,13 +157,50 @@ works.**
 The Anchors only forward frames from transmitters that aren't on the ignore
 list. Something has to be transmitting on channel 11:
 
-- **Phone:**
-  - Join `TP-Link_40F1` with MAC randomization **off** for that network.
-    - iPhone: Wi-Fi → (i) → Private Wi-Fi Address off.
-    - Android: Wi-Fi → network → Privacy → Use device MAC.
-  - Then stream video, or from the laptop run `ping -i 0.05 <phone-ip>`.
-    The phone's IP is in the MP700 client list.
 - **Beacon ESP32:** power it and confirm it is set to channel 11.
+- **Phone (cross-device Trial, ADR-0003):** see [7a](#7a-phone-as-the-target).
+
+### 7a. Phone as the target
+
+**Don't join the phone to `TP-Link_40F1`.** The trial network is the mesh's
+own infrastructure. Under the thesis's cooperation rule (methodology,
+"Cooperation status logic"), a device paired with it counts as cooperative.
+The target has to stay non-cooperative, so it uses **its own network**.
+
+A phone that isn't connected to anything can't be the target. It only sends
+probe requests, which use the 802.11b format (no CSI) and a MAC that changes
+every burst. They give no CSI Records and nothing to follow.
+
+1. **The phone's network:** a travel router, or a second phone's hotspot.
+   - 2.4 GHz, **channel 11, fixed**, 20 MHz. Most phone hotspots can't choose
+     the channel. Check with a Wi-Fi analyzer app, and use a travel router if
+     it isn't 11.
+   - Write down its 2.4 GHz MAC and add it to the Anchors' `ignore_macs`, as
+     for the MP700. Otherwise its frames to the phone take up ESP-NOW
+     airtime. Never add the phone's MAC.
+2. **The phone:** join that network on 2.4 GHz, not 5 GHz. A phone on 5 GHz
+   is invisible.
+   - The private / randomized MAC can stay on. It stays the same on one
+     network. Read the phone's MAC and IP from the router's client list.
+   - Screen on, plugged in, Low Power Mode / Wi-Fi power saving off.
+     Otherwise power save makes the traffic bursty.
+3. **Traffic.** The laptop is already on `TP-Link_40F1` for `make listen`, so
+   it reaches the phone's router another way: an **Ethernet cable** to the
+   router, or a **USB Wi-Fi adapter**. Then:
+   ```
+   make phone-ping IP=<phone-ip>        # win: uv run python scripts/phone_pinger.py <phone-ip>
+   ```
+   Every 5 s it prints the reply share and rate. Aim for about 20/s with
+   replies near 100 %. A low rate or a climbing `skipped` count means the
+   phone is dozing or the IP is wrong.
+   - No second link? Have the phone stream video through the router instead.
+     The router needs internet for that, and the rate is less steady.
+4. **Gateway:**
+   - Put the phone's MAC under `phone:` in the layout
+     (`layouts/techhub_trial_4p8.yaml`).
+   - Live check: `uv run python -m gateway.check_point --data data --beacon <phone-mac>`.
+   - Afterwards, import the per-point zips with
+     `python -m gateway.session_import ... --device phone --session phone`.
 
 ✅ **Checkpoint:** all three hops move together:
 

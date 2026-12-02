@@ -82,13 +82,23 @@ def import_session(
     session: str = "calibration",
     points: Optional[Sequence[str]] = None,
     trim: Optional[Tuple[float, float]] = DEFAULT_TRIM,
+    device: Optional[str] = None,
 ) -> dict:
     """Write <out>/<session>/ (Captures + ground_truth.json) from the
     per-point recordings under `src`; `points` defaults to every Reference
     point of the layout, in walk order. `trim` is (skip_s, keep_s), or None
-    for the untrimmed span."""
+    for the untrimmed span. `device` names the layout device that was carried
+    from point to point (e.g. "phone" for the cross-device Trial); the
+    default is the layout's Beacon."""
     src, session_dir = Path(src), Path(out) / session
-    beacon = next(d for d in layout.devices.values() if d.role == "beacon")
+    if device is None:
+        beacon = next(d for d in layout.devices.values() if d.role == "beacon")
+    elif device in layout.devices and layout.devices[device].role != "ambient":
+        beacon = layout.devices[device]
+    else:
+        placeable = sorted(n for n, d in layout.devices.items() if d.role != "ambient")
+        raise ValueError(f"{device!r} is not a Beacon or target of {layout.path} "
+                         f"(choose from {', '.join(placeable)})")
     mac = beacon.mac.lower()
     grid = {name: (x, y) for name, x, y in reference_grid(layout)}
     points = list(grid) if points is None else list(points)
@@ -147,6 +157,9 @@ def main(argv=None) -> int:
     ap.add_argument("--out", required=True, type=Path)
     ap.add_argument("--layout", type=Path, default=Path("layouts/techhub_default.yaml"))
     ap.add_argument("--session", default="calibration")
+    ap.add_argument("--device",
+                    help="layout device carried between points (default: the "
+                         "Beacon; e.g. phone for the cross-device Trial)")
     skip_s, keep_s = DEFAULT_TRIM
     ap.add_argument("--untrimmed", action="store_true",
                     help="span the Beacon's first to last Record instead of "
@@ -155,7 +168,8 @@ def main(argv=None) -> int:
 
     truth = import_session(args.src, load_layout(args.layout), args.out,
                            session=args.session,
-                           trim=None if args.untrimmed else DEFAULT_TRIM)
+                           trim=None if args.untrimmed else DEFAULT_TRIM,
+                           device=args.device)
     for point in truth["short"]:
         print(f"warning: {point}'s Beacon Records end before its {keep_s:g} s "
               "are kept; span cut at the last Record", file=sys.stderr)

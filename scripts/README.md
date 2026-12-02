@@ -9,6 +9,7 @@ Captures under `data/`. Run them through the root `Makefile`:
 | `make capture PORT=…` | `uart_listener_2.py` | Serial fallback: Relay on USB |
 | `make dashboard` | `live_csi_dashboard.py` | Live plots of the newest `ANCHOR` Capture (default A1) |
 | `make replay FILE=…` | `live_csi_dashboard.py` | Same plots, playing back a finished Capture offline (no hardware) |
+| `make phone-ping IP=…` | `phone_pinger.py` | Pings a phone target about 20 times a second so it sends steady frames (runbook §7a); Windows-native, no admin needed |
 
 `live_csi_dashboard.py` tails a Capture as the listener writes it: raw and
 cleaned CSI heatmaps, RSSI trace, frames per source MAC, and a status line

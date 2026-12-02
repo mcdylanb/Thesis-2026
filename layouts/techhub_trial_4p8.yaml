@@ -104,7 +104,7 @@ devices:
     tilt: 0.0
   phone:
     role: target            # the cross-device Trial's transmitter
-    mac: "3c:22:fb:aa:10:07"
+    mac: "3c:22:fb:aa:10:07"   # placeholder: replace with the phone's MAC on its own network (runbook 7a)
     mode: steady
     rate_hz: 20.0
     tx_offset_db: -4.0

@@ -196,13 +196,14 @@ every burst. They give no CSI Records and nothing to follow.
    - No second link? Have the phone stream video through the router instead.
      The router needs internet for that, and the rate is less steady.
 4. **Gateway:**
-   - Put the phone's MAC under `phone:` in the layout
-     (`layouts/techhub_trial_4p8.yaml`).
+   - Put the phone's MAC under `phone:` in the layout the session uses
+     (`layouts/techhub_tiles_5x5.yaml` since 2026-12-02;
+     `layouts/techhub_trial_4p8.yaml` before).
    - Live check: `uv run python -m gateway.check_point --data data --beacon <phone-mac>`.
-   - Afterwards, import the per-point zips with
-     `python -m gateway.session_import --src <folder> --out out/techhub --layout layouts/techhub_trial_4p8.yaml --device phone --session phone`.
-     Without `--layout` it reads `techhub_default.yaml`, whose phone MAC is a
-     placeholder, and finds no Records.
+   - Save, import and score at the Test positions as in
+     [10b](#10b-test-positions-and-scoring-5-x-5-tile-layout). Always pass
+     `--layout`: without it `session_import` reads `techhub_default.yaml`,
+     whose phone MAC is a placeholder, and finds no Records.
 
 ✅ **Checkpoint:** all three hops move together:
 
@@ -292,6 +293,55 @@ Replay a recorded point (one verdict over its whole kept recording):
 
 ✅ **Checkpoint:** the first two pilot points (R01, R03) end `GOOD` before
 the rest of the session is recorded (#53).
+
+### 10b. Test positions and scoring (5 x 5-tile layout)
+
+The 2026-12-02 Calibration session was recorded on 5 x 5 tiles
+(`layouts/techhub_tiles_5x5.yaml`, now `save-point`'s default). Its Test
+positions are the centres of the four corner tiles inside the Anchor square:
+
+| Test position | x, y (m) | Tile |
+|---|---|---|
+| P1 | 0.9, 0.9 | inside, next to A4 |
+| P2 | 2.1, 0.9 | inside, next to A3 |
+| P3 | 0.9, 2.1 | inside, next to A1 |
+| P4 | 2.1, 2.1 | inside, next to A2 |
+
+Record each one like a Reference point (fresh `make listen`, wait for
+`GOOD`), then save it to the test folder:
+
+```sh
+make save-point SAVE_SESSION=data/recapture/test POINT=P1
+```
+
+Import both sessions into one folder and score k-NN, Scout and the proposed
+system:
+
+```sh
+make import-session SESSION_SRC=data/recapture/calibration LAYOUT=layouts/techhub_tiles_5x5.yaml REAL=out/recapture_tiles
+make import-session KIND=test SESSION_SRC=data/recapture/test LAYOUT=layouts/techhub_tiles_5x5.yaml REAL=out/recapture_tiles
+make eval-real REAL=out/recapture_tiles LAYOUT=layouts/techhub_tiles_5x5.yaml
+make eval-real REAL=out/recapture_tiles LAYOUT=layouts/techhub_tiles_5x5.yaml MIN_STABILITY=0   # Sniper without the stability gate
+```
+
+Results go to `out/recapture_tiles/eval/`. On Windows, run the `uv run`
+line each target prints.
+
+**Phone (cross-device Trial):** put the phone's real Wi-Fi MAC in the
+layout's `devices.phone.mac` first (the value there is a placeholder). Then
+save to its own folder and import with `DEVICE=phone`:
+
+```sh
+make save-point SAVE_SESSION=data/recapture/test_phone POINT=P1
+make import-session KIND=test DEVICE=phone SESSION_SRC=data/recapture/test_phone LAYOUT=layouts/techhub_tiles_5x5.yaml REAL=out/recapture_phone
+cp -r out/recapture_tiles/calibration out/recapture_phone/
+make eval-real REAL=out/recapture_phone LAYOUT=layouts/techhub_tiles_5x5.yaml
+```
+
+`make check-point` and `save-point`'s 4:30 guard watch the Beacon's MAC.
+For the phone, check live with
+`uv run python -m gateway.check_point --data data --beacon <phone-mac>`, and
+pass `FORCE=1` to `save-point` once it shows `GOOD`.
 
 ## 11. After the trial
 

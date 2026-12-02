@@ -60,8 +60,9 @@ The baseline pseudocode is shown in Algorithm 1. It details the step-by-step log
     \State Synchronize tuples across anchors
     \State Smooth RSSI values
     \State Normalize CSI amplitudes and derive feature vectors
-    \State Fuse RSSI and CSI features
-    \State Estimate position using direct RSSI+CSI localization
+    \State Fuse RSSI and CSI features into one vector (z-scored RSSI, D-CFR)
+    \State Find the $k$ Reference points with the nearest fingerprints in the radio map
+    \State Estimate position as their inverse-distance weighted mean (WKNN)
     \State Log position, latency, and packet sufficiency indicators
 \EndWhile
 \end{algorithmic}
@@ -214,7 +215,7 @@ By utilizing $\Delta H$, the system extracts a highly stable, height-invariant w
 \subsubsection{Particle Filter Integration via Pearson Correlation Similarity}
 Within the RSSI bounding box, a Particle Filter (PF) is deployed to pinpoint the final position. The PF initializes a set of particles, each representing a hypothetical location $l_j$ restricted to the coarse zone. 
 
-To evaluate the likelihood of each particle, the system calculates the Euclidean similarity between the observed real-time D-CFR waveform $\Delta H(O)$ and the stored D-CFR fingerprint $\Delta H(l_j)$ from the radio map. As established by Wu et al., this waveform similarity is implemented mathematically via the Pearson correlation coefficient to prioritize the signal's multipath shape over absolute power \cite{wu2012csi}:
+To evaluate the likelihood of each particle, the system measures the similarity between the observed real-time D-CFR waveform $\Delta H(O)$ and the stored D-CFR fingerprint $\Delta H(l_j)$ from the radio map using the Pearson correlation coefficient, which, following Wu et al., prioritizes the signal's multipath shape over absolute power \cite{wu2012csi}:
 
 \begin{equation}
 \label{eq:pearson}

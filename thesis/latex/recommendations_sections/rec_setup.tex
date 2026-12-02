@@ -87,8 +87,8 @@ Sufficient window & $\geq 3$ Anchors with a target Record \\
 \hline
 \multicolumn{2}{|l|}{\textit{Baseline (direct RSSI+CSI)}} \\
 \hline
-Method & $k$-NN, inverse-distance weighted; $k = 3$ default (RADAR~\cite{bahl2000radar}), tuned per Section~\ref{sec:setup-tuning} \\
-Features & Per-Anchor RSSI (z-scored within the window) concatenated with D-CFR, each block given equal weight \\
+Method & $k$-NN, inverse-distance weighted (WKNN~\cite{juanite2025groupo}); $k = 3$ default (RADAR~\cite{bahl2000radar}), tuned per Section~\ref{sec:setup-tuning} \\
+Features & Per-Anchor RSSI (z-scored within the window~\cite{kjaergaard2008hyperbolic}) concatenated with D-CFR, each block given equal weight \\
 \hline
 \multicolumn{2}{|l|}{\textit{Proposed (coarse-to-fine)}} \\
 \hline
@@ -100,7 +100,7 @@ Fallback & Scout estimate when fewer than 3 Anchors are Sniper-ready \\
 \end{tabular}
 \end{table}
 
-The baseline's default parameters follow the literature: $k = 3$ with inverse-distance weighting is the setting used by RADAR~\cite{bahl2000radar}, and the fused RSSI and CSI feature set follows the signal-fusion direction of Yang et al.~\cite{yang2013rssi2csi} and Li et al.~\cite{li2024efficient}. Both systems read identical windows, so any difference in their results comes from the localization method alone.
+The baseline's default parameters follow the literature: $k = 3$ is the setting found effective by RADAR~\cite{bahl2000radar}, and inverse-distance weighting of the neighbours follows the WKNN form applied in the same building by Juanite et al.~\cite{juanite2025groupo}. Z-scoring the RSSI of the Anchors within each window removes a transmitter's constant gain offset, following the signal-difference fingerprints of Kj{\ae}rgaard and Munk~\cite{kjaergaard2008hyperbolic}, and the fused RSSI and CSI feature set follows the signal-fusion direction of Yang et al.~\cite{yang2013rssi2csi} and Li et al.~\cite{li2024efficient}. Both systems read identical windows, so any difference in their results comes from the localization method alone.
 
 \subsubsection{Equal tuning of both systems}
 \label{sec:setup-tuning}

@@ -24,6 +24,13 @@ firmware/tools/data/
 .vscode
 
 data/*
+# Exception: the 2026-12-02 recapture (5 x 5 tiles), so the team can import
+# and score it from a clone. Test-position sessions saved next to it too.
+!data/recapture/
+data/recapture/*
+!data/recapture/calibration/
+!data/recapture/test/
+!data/recapture/test_phone/
 
 
 # uv / make outputs

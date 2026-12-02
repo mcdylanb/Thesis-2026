@@ -88,6 +88,33 @@ devices:
     tx_offset_db: -4.0
     gain: 0.8
     tilt: 0.4
+  # Cross-device Trial, 2026-12-02: both phones on the Android's own 2.4 GHz
+  # hotspot (channel 6; Anchors, Relay and TP-Link moved to 6 too), never on
+  # TP-Link_40F1. MACs as seen on that network.
+  iphone:
+    role: target
+    mac: "a2:bd:00:c6:0f:8f"   # iPhone's private Wi-Fi address on the hotspot
+    mode: steady
+    rate_hz: 20.0
+    tx_offset_db: -4.0
+    gain: 0.8
+    tilt: 0.4
+  android:
+    role: target
+    mac: "16:61:bc:5e:5b:3c"   # the Android hotspot's BSSID
+    mode: steady
+    rate_hz: 20.0
+    tx_offset_db: -4.0
+    gain: 0.8
+    tilt: 0.4
+  laptop:
+    role: target
+    mac: "74:97:79:ff:48:b7"   # the Windows laptop on the hotspot (sends the pings)
+    mode: steady
+    rate_hz: 20.0
+    tx_offset_db: -4.0
+    gain: 0.8
+    tilt: 0.4
 
 # RSSI fitted to the TechHub pilot (make layout-search); CSI keys ADR-0002 defaults.
 physics:

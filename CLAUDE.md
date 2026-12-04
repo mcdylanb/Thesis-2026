@@ -22,7 +22,10 @@ the team accepted the data as is. No ADR-0003 Amendment records the change
 yet. Test day, phone Trial and scoring: runbook step 10b
 (`make import-session KIND=test`, `make eval-real`).
 `make wizard` (`gateway/wizard.py` on `gateway/session_flow.py`) runs a
-Beacon Test session step by step; `make status` prints the next step.
+Beacon Test or Calibration session step by step; `make status` prints the
+next step. Decided 2026-12-04: record a new Calibration (on the channel the
+Tests use) before multi-device work; the wizard never writes into the
+accepted `data/recapture/calibration`.
 
 ## Agent skills
 

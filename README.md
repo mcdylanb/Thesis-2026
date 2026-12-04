@@ -96,10 +96,11 @@ hop (MP700 → Relay → laptop → Anchors → target) before moving on.
 6. Calibration session: `make check-point` (plain text, any terminal) shows
    per Anchor whether it hears the Beacon above -80 dBm, and says `GOOD`
    when the point can be left. See the runbook's step 10.
-7. Test session, guided: `make wizard` walks you through pre-flight checks,
-   recording and saving each Test position, scoring and the results, with
-   the arrow keys. `make status` prints where a session stands and the exact
-   commands for the next step. See the runbook's "Guided Test session".
+7. Guided sessions: `make wizard` walks you through pre-flight checks,
+   recording and saving each point (with where it is on the floor), and
+   then scoring (Test session) or the radio map report (Calibration
+   session), with the arrow keys. `make status` prints where a session stands and the exact
+   commands for the next step. See the runbook's steps 10 and 10b.
 
 Serial fallback (Relay on USB, no hotspot): `make capture PORT=/dev/cu.usbserial-XXXX`
 (Windows: `--port COM3`). Same Capture files.

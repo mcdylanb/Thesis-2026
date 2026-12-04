@@ -1,4 +1,4 @@
-"""Guided Test session: checks, record, save, score, results, in one menu.
+"""Guided sessions: checks, record, save, score or report, in one menu.
 
     uv run --extra scout --extra wizard python -m gateway.wizard     # make wizard
     uv run python -m gateway.wizard status                           # make status
@@ -8,12 +8,22 @@ offers the next step first (worked out from the folders on disk by
 `gateway.session_flow`), and shows the equivalent command for every step it
 runs, so nothing it does is hidden from a manual run.
 
+Two kinds of session (the folder name says which):
+
+- **Test session** (`data/recapture/test_*`): record P1-P4, then import and
+  score them against the chosen Calibration (both stability gates).
+- **Calibration session** (`data/recapture/calibration_*`): record the
+  Reference points, run the radio map report (holes, Anchor coverage),
+  re-record the holes, then "Use this Calibration" so Test sessions score
+  against it. The accepted 2 Dec Calibration (`data/recapture/calibration`)
+  opens read-only.
+
 `status` needs no extra packages: it prints where the session stands, what
 to do next and the exact PowerShell lines for it.
 
-First version: Beacon Test sessions on the 5 x 5-tile layout. Sessions that
-need `--at` (a Trial saved under one name but recorded on another mark, such
-as the 2 Dec ones) are imported by hand as in the runbook.
+The Beacon is the recorded device. Sessions that need `--at` (a Trial saved
+under one name but recorded on another mark, such as the 2 Dec ones) are
+imported by hand as in the runbook.
 """
 
 from __future__ import annotations
@@ -37,27 +47,40 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 
 def format_status(state: sf.SessionState) -> str:
     cfg = state.config
+    title = "Test session " if cfg.kind == "test" else "Calibration  "
     lines = [
-        f"Test session  {cfg.name}   ({cfg.session_dir.as_posix()}, layout {cfg.layout.as_posix()})",
-        f"Results       {cfg.out_dir.as_posix()}",
+        f"{title} {cfg.name}   ({cfg.session_dir.as_posix()}, layout {cfg.layout.as_posix()})"
+        + ("   READ-ONLY" if cfg.read_only else ""),
+        f"Output        {cfg.out_dir.as_posix()}",
         f"Channel       {cfg.channel}",
-        "",
-        f"{'':4}{'Position':<10}{'x, y (m)':<12}{'saved':<21}{'Anchors':<8}note",
     ]
+    if cfg.kind == "test":
+        lines.append(f"Radio map     {cfg.calibration_name} "
+                     f"(channel {sf.calibration_channel(cfg)})")
+    elif cfg.calibration_name == cfg.name:
+        lines.append("Radio map     this Calibration is the one Test sessions use")
+    lines += ["", f"{'':4}{'Point':<10}{'x, y (m)':<12}{'saved':<21}{'Anchors':<8}note"]
     for p in state.points:
         mark = "x" if p.saved else " "
         saved = p.saved_at.replace("T", " ")[:16] if p.saved else "-"
         lines.append(f"[{mark}] {p.name:<10}{f'{p.x:g}, {p.y:g}':<12}{saved:<21}"
                      f"{(str(p.anchors) if p.saved else '-'):<8}{p.note}")
     if state.saved:
-        scored = ", ".join(state.scored_points) or "none"
-        fresh = "up to date" if state.results_fresh else "not up to date"
-        lines += ["", f"Scored positions: {scored} ({fresh})"]
+        done = ", ".join(state.processed_points) or "none"
+        fresh = "up to date" if state.outputs_fresh else "not up to date"
+        what = "Scored" if cfg.kind == "test" else "In the report"
+        lines += ["", f"{what}: {done} ({fresh})"]
+    if state.holes:
+        lines.append("Report holes: " + ", ".join(
+            f"{p} ({n} sufficient windows)" for p, n, _ in state.holes))
     warning = sf.channel_warning(cfg)
     if warning:
         lines += ["", f"Note: {warning}"]
     step = sf.next_step(state)
     lines += ["", f"Next: {step.advice}"]
+    if step.action == "record":
+        layout = sf.load_layout(cfg.layout)
+        lines.append(f"      {sf.placement(layout, step.point)}")
     cmds = sf.next_commands(state)
     if cmds:
         lines += ["", "By hand (PowerShell, from the repo root):"]
@@ -68,10 +91,10 @@ def format_status(state: sf.SessionState) -> str:
 def pick_session_name(args, cfg_kwargs) -> Optional[str]:
     if args.session:
         return args.session
-    sessions = sf.list_test_sessions(cfg_kwargs.get("recapture_dir", Path("data/recapture")))
     last = sf.last_session(cfg_kwargs.get("out_root", Path("out")))
     if last:
         return last
+    sessions = sf.list_sessions(cfg_kwargs.get("recapture_dir", Path("data/recapture")))
     return sessions[0] if sessions else None
 
 
@@ -94,40 +117,60 @@ class Wizard:
         return sf.read_state(self.config, self.layout)
 
     def say_command(self, cmd: sf.Command) -> None:
-        self.console.print(f"[dim]$ {cmd.shown}[/dim]", highlight=False)
+        from rich.markup import escape
+        self.console.print(f"[dim]$ {escape(cmd.shown)}[/dim]", highlight=False)
 
     def pause(self) -> None:
         self.q.press_any_key_to_continue("Press any key to go back to the menu...").ask()
 
+    def set_config(self, **changes) -> None:
+        self.config = sf.replace(self.config, **changes)
+
     def header(self, state: sf.SessionState) -> None:
+        from rich.markup import escape
         from rich.panel import Panel
         from rich.table import Table
 
         cfg = self.config
         table = Table(box=None, pad_edge=False, show_header=True, header_style="bold")
-        for col in ("", "Position", "x, y (m)", "Saved", "Anchors", "Note"):
+        for col in ("", "Point", "x, y (m)", "Saved", "Anchors", "Note"):
             table.add_column(col)
         step = sf.next_step(state)
+        holes = {p for p, _, _ in state.holes}
         for p in state.points:
-            mark = "[green]\[x][/green]" if p.saved else (
-                "[yellow] > [/yellow]" if p.name == step.point else "\[ ]")
+            if p.name == step.point:
+                mark = "[yellow] > [/yellow]"
+            elif p.name in holes:
+                mark = "[red]\\[!][/red]"
+            elif p.saved:
+                mark = "[green]\\[x][/green]"
+            else:
+                mark = "\\[ ]"
             table.add_row(mark, p.name, f"{p.x:g}, {p.y:g}",
                           p.saved_at.replace("T", " ")[11:16] if p.saved else "-",
-                          str(p.anchors) if p.saved else "-", p.note)
+                          str(p.anchors) if p.saved else "-", escape(p.note))
         if state.saved:
-            res = ("[green]up to date[/green]" if state.results_fresh
+            res = ("[green]up to date[/green]" if state.outputs_fresh
                    else "[yellow]not up to date[/yellow]")
-            scored = ", ".join(state.scored_points) or "none"
+            done = ", ".join(state.processed_points) or "none"
         else:
-            res, scored = "-", "none"
+            res, done = "-", "none"
+        kind = "Test session" if cfg.kind == "test" else "Calibration session"
+        ro = "  [red]READ-ONLY[/red]" if cfg.read_only else ""
         self.console.clear()
         self.console.print(Panel(
             table,
-            title=f"[bold]Test session {cfg.name}[/bold]  ({cfg.device}, channel "
+            title=f"[bold]{kind} {cfg.name}[/bold]{ro}  ({cfg.device}, channel "
                   f"{cfg.channel}, {cfg.layout.name})",
-            subtitle=f"saved in {cfg.session_dir.as_posix()}  |  results in {cfg.out_dir.as_posix()}",
+            subtitle=f"saved in {cfg.session_dir.as_posix()}  |  output in {cfg.out_dir.as_posix()}",
         ))
-        self.console.print(f"Scored: {scored} ({res})")
+        if cfg.kind == "test":
+            self.console.print(f"Radio map: {cfg.calibration_name} "
+                               f"(channel {sf.calibration_channel(cfg)})   Scored: {done} ({res})")
+        else:
+            using = ("  [green]in use as the Radio map[/green]"
+                     if cfg.calibration_name == cfg.name else "")
+            self.console.print(f"In the report: {done} ({res}){using}")
         warning = sf.channel_warning(cfg)
         if warning:
             self.console.print(f"[yellow]{warning}[/yellow]")
@@ -155,23 +198,36 @@ class Wizard:
 
     def menu_choices(self, state, step, first):
         Choice = self.q.Choice
-        choices = [Choice("Read the instructions", "instructions"),
+        cfg = self.config
+        choices = [Choice("Read the instructions (and the floor map)", "instructions"),
                    Choice("Pre-flight checks (network, Relay, layout)", "preflight")]
         for p in state.points:
             label = (f"Record {p.name} again (saved {p.saved_at[11:16]})" if p.saved
                      else f"Record {p.name} at ({p.x:g}, {p.y:g}) m")
-            choices.append(Choice(label, f"record:{p.name}"))
+            choices.append(Choice(label, f"record:{p.name}",
+                                  disabled="read-only session" if cfg.read_only else None))
         n = len(state.saved)
-        choices.append(Choice(f"Import + score ({n} saved position{'s' if n != 1 else ''})",
-                              "score", disabled=None if n else "record a position first"))
-        has_results = any(t is not None for t in state.results.values())
-        choices.append(Choice("View results", "results",
-                              disabled=None if has_results else "score first"))
+        has_output = any(t is not None for t in state.outputs.values())
+        plural = "s" if n != 1 else ""
+        if cfg.kind == "test":
+            choices.append(Choice(f"Import + score ({n} saved position{plural})", "score",
+                                  disabled=None if n else "record a position first"))
+            choices.append(Choice("View results", "results",
+                                  disabled=None if has_output else "score first"))
+        else:
+            choices.append(Choice(f"Run the radio map report ({n} saved point{plural})",
+                                  "report", disabled=None if n else "record a point first"))
+            choices.append(Choice("View the report", "results",
+                                  disabled=None if has_output else "run the report first"))
+            in_use = cfg.calibration_name == cfg.name
+            choices.append(Choice("Use this Calibration for Test sessions", "use",
+                                  disabled="already in use" if in_use else (
+                                      None if state.outputs_fresh else "run the report first")))
         choices.append(Choice("Show the commands for the next step", "commands"))
-        choices.append(Choice(f"Change the Wi-Fi channel (now {self.config.channel})", "channel"))
+        choices.append(Choice(f"Change the Wi-Fi channel (now {cfg.channel})", "channel"))
         choices.append(Choice("Switch / start another session", "session"))
         choices.append(Choice("Quit", "quit"))
-        if first and not state.saved:
+        if first and not state.saved and not cfg.read_only:
             default = "instructions"
         elif step.action == "record":
             default = f"record:{step.point}"
@@ -188,50 +244,55 @@ class Wizard:
             self.record(pick.split(":", 1)[1])
         elif pick == "score":
             self.score()
+        elif pick == "report":
+            self.report()
         elif pick == "results":
-            self.results()
+            self.results() if self.config.kind == "test" else self.view_report()
+        elif pick == "use":
+            self.use_calibration()
         elif pick == "commands":
             self.console.print(format_status(self.state()), highlight=False)
             self.pause()
         elif pick == "session":
-            name = choose_session(self.q, self.config)
-            if name:
-                cfg = sf.SessionConfig(**{**self.config.__dict__, "name": name})
-                self.config = sf.SessionConfig(**{**cfg.__dict__,
-                                                  "channel": ask_channel(self.q, cfg)})
+            picked = choose_session(self.q, self.config)
+            if picked:
+                name, kind = picked
+                self.set_config(name=name, kind=kind)
+                self.set_config(channel=ask_channel(self.q, self.config))
                 sf.remember_session(name, self.config.out_root, self.config.channel)
         elif pick == "channel":
-            self.config = sf.SessionConfig(**{**self.config.__dict__,
-                                              "channel": ask_channel(self.q, self.config)})
+            self.set_config(channel=ask_channel(self.q, self.config))
             sf.remember_session(self.config.name, self.config.out_root, self.config.channel)
 
     # steps -----------------------------------------------------------------------
 
     def instructions(self) -> None:
+        from rich.markup import escape
         from rich.panel import Panel
-        self.console.print(Panel(sf.instructions(self.config.channel), title="Instructions"))
+        self.console.print(Panel(escape(sf.instructions(self.config, self.layout)),
+                                 title="Instructions"))
         self.pause()
 
     def preflight(self) -> None:
+        from rich.markup import escape
         state = self.state()
         self.console.print("Running checks (the Relay check listens for about 6 s)...")
-        results = sf.preflight(state, self.layout)
-        for r in results:
+        for r in sf.preflight(state, self.layout):
             icon = {True: "[green]OK  [/green]", False: "[red]FAIL[/red]",
                     None: "[yellow]??  [/yellow]"}[r.ok]
-            self.console.print(f"  {icon} {r.name}: {r.detail}", highlight=False)
+            self.console.print(f"  {icon} {r.name}: {escape(r.detail)}", highlight=False)
         self.console.print("\nCheck by eye (the wizard can't detect these):")
         for item in (f"TP-Link, Relay, Anchors and Beacon all on channel {self.config.channel}",
                      "Anchors on their stands, powered, Serial Monitors closed",
                      "Beacon on and its MAC is the layout's `beacon:`"):
-            self.console.print(f"  [ ] {item}")
+            self.console.print(f"  \\[ ] {item}")
         self.pause()
 
     def record(self, point: str) -> None:
         from rich.live import Live
         from rich.markup import escape
         from rich.panel import Panel
-        from gateway.check_point import SPAN_S, assess, format_check
+        from gateway.check_point import SPAN_S, format_check
 
         state = self.state()
         p = next(x for x in state.points if x.name == point)
@@ -240,45 +301,38 @@ class Wizard:
                 f"{point} is already saved ({p.saved_at.replace('T', ' ')}). Record it "
                 "again? The old recording moves to _superseded/.", default=False).ask():
             return
+        where = sf.placement(self.layout, point)
         self.console.print(Panel(
             f"Put the {self.config.device.capitalize()} on [bold]{point}[/bold] at "
-            f"[bold]({p.x:g}, {p.y:g}) m[/bold], then stand back.\n"
+            f"[bold]({p.x:g}, {p.y:g}) m[/bold], then stand back.\n{escape(where)}\n\n"
+            f"{escape(sf.mini_map(self.layout, point))}\n\n"
             "Recording stops by itself at GOOD (about 4:30). Ctrl+C stops it early.",
             title=f"Record {point}"))
         if not self.q.confirm("Ready? Start recording", default=True).ask():
             return
 
-        mac = self.layout.devices[self.config.device].mac
-        anchors = sorted(self.layout.anchors)
-        before = sf.capture_stamps(self.config.data_dir)
-        log_path = Path(self.config.data_dir) / "_wizard" / \
-            f"listener_{datetime.now():%Y%m%d_%H%M%S}.log"
-        self.say_command(sf.listen_command(self.config))
-        proc = sf.start_listener(self.config, log_path)
-        tail = sf.FreshTail(self.config.data_dir, before)
-        started = time.time()
-        verdict = "NO BEACON"
-        stopped_by = "good"
+        rec = sf.Recorder(self.config, self.layout, self.layout.devices[self.config.device].mac)
+        self.say_command(rec.command)
+        rec.start()
+        verdict, stopped_by = "WAITING", "good"
         try:
             with Live(console=self.console, refresh_per_second=2, transient=False) as live:
                 while True:
-                    if proc.poll() is not None:
+                    u = rec.poll()
+                    if u.listener_died:
                         stopped_by = "listener"
                         break
-                    records = tail.poll()
-                    status = escape(sf.listener_status(log_path))
-                    if not records:
-                        waited = time.time() - started
+                    status = escape(u.listener_status)
+                    if not u.has_data:
                         body = (f"Waiting for this recording's first Anchor data... "
-                                f"{waited:.0f} s\nListener: {status or 'starting'}")
-                        if waited > 20:
+                                f"{u.waited_s:.0f} s\nListener: {status or 'starting'}")
+                        if u.waited_s > 20:
                             body += ("\n[yellow]Nothing yet: is the Relay sending "
                                      "(heartbeats above)? Anchors on? Beacon on?[/yellow]")
                     else:
-                        check = assess(records, mac, anchors, now=time.time())
-                        verdict = check.state
-                        body = (escape(format_check(check, SPAN_S)) +
-                                f"\n\nListener: {status}\nRecording {tail.stamp}. "
+                        verdict = u.verdict
+                        body = (escape(format_check(u.check, SPAN_S)) +
+                                f"\n\nListener: {status}\nRecording {rec.stamp}. "
                                 "Ctrl+C stops early.")
                         if verdict == "GOOD":
                             live.update(Panel(body, title=f"{point}: GOOD", border_style="green"))
@@ -290,22 +344,23 @@ class Wizard:
         except KeyboardInterrupt:
             stopped_by = "user"
         finally:
-            sf.stop_listener(proc)
+            rec.stop()
 
         if stopped_by == "listener":
             self.console.print(f"[red]The listener stopped by itself:[/red] "
-                               f"{escape(sf.listener_status(log_path))}\nFull log: {log_path}",
-                               highlight=False)
+                               f"{escape(sf.listener_status(rec.log_path))}\n"
+                               f"Full log: {rec.log_path}", highlight=False)
             self.pause()
             return
-        if tail.stamp is None:
-            self.console.print("[red]No data was recorded for this position.[/red] "
+        if rec.stamp is None:
+            self.console.print("[red]No data was recorded for this point.[/red] "
                                "Run the pre-flight checks.")
             self.pause()
             return
         self.save(point, verdict, replace)
 
     def save(self, point: str, verdict: str, replace: bool) -> None:
+        from rich.markup import escape
         from gateway.save_point import layout_points, save_point
 
         Choice = self.q.Choice
@@ -313,7 +368,7 @@ class Wizard:
             choices = [Choice(f"Save as {point}", "save"),
                        Choice("Discard it (record again later)", "discard")]
         else:
-            self.console.print(f"[yellow]Stopped at {verdict}.[/yellow] A position saved "
+            self.console.print(f"[yellow]Stopped at {verdict}.[/yellow] A point saved "
                                "now is marked in its note and may be SHORT.")
             choices = [Choice(f"Save {point} anyway (with a note)", "force"),
                        Choice("Discard it (record again later)", "discard")]
@@ -322,7 +377,8 @@ class Wizard:
             self.console.print("Not saved. The raw files stay in data/.")
             self.pause()
             return
-        default_note = f"{self.config.device}, ch{self.config.channel}" + ("" if verdict == "GOOD" else f", {verdict}")
+        default_note = f"{self.config.device}, ch{self.config.channel}" + (
+            "" if verdict == "GOOD" else f", {verdict}")
         note = self.q.text("Field note for points_log.csv:", default=default_note).ask() or ""
         force = pick == "force" or self.config.device != "beacon"
         self.say_command(sf.save_command(self.config, point, note, replace, force))
@@ -332,7 +388,7 @@ class Wizard:
                            beacon_mac=self.layout.devices[self.config.device].mac.lower(),
                            force=force)
         except (ValueError, OSError) as exc:
-            self.console.print(f"[red]NOT SAVED:[/red] {exc}")
+            self.console.print(f"[red]NOT SAVED:[/red] {escape(str(exc))}")
             self.pause()
             return
         rows = ", ".join(f"{a} {n}" for a, n in s["rows"].items())
@@ -343,9 +399,10 @@ class Wizard:
         self.pause()
 
     def score(self) -> None:
+        from rich.markup import escape
         state = self.state()
         saved = state.saved
-        msg = f"Score {', '.join(saved)}?"
+        msg = f"Score {', '.join(saved)} against the Calibration {self.config.calibration_name}?"
         if state.unsaved:
             msg += f" ({', '.join(state.unsaved)} not recorded: scored without them)"
         if not self.q.confirm(msg, default=True).ask():
@@ -354,9 +411,9 @@ class Wizard:
             self.say_command(cmd)
         try:
             sf.prepare_score_dir(self.config, saved,
-                                 log=lambda m: self.console.print(f"  {m}", highlight=False))
+                                 log=lambda m: self.console.print(f"  {escape(m)}", highlight=False))
         except (FileNotFoundError, ValueError) as exc:
-            self.console.print(f"[red]Import failed:[/red] {exc}")
+            self.console.print(f"[red]Import failed:[/red] {escape(str(exc))}")
             self.pause()
             return
         for gate, value in sf.GATES:
@@ -389,7 +446,8 @@ class Wizard:
             for r in rows:
                 def m(v):
                     return "-" if v is None else f"{v:.2f}"
-                table.add_row(r.method, r.trial, f"{r.estimates}/{r.windows}", m(r.mae), m(r.median), m(r.p90),
+                table.add_row(r.method, r.trial, f"{r.estimates}/{r.windows}", m(r.mae),
+                              m(r.median), m(r.p90),
                               "-" if r.zone_acc is None else f"{100 * r.zone_acc:.0f}%",
                               f"{r.centre_guess:.2f}")
             self.console.print(table)
@@ -397,6 +455,87 @@ class Wizard:
                            "distance from the true spot, in metres. Middle: the error of always "
                            "guessing the middle of the area; a method is only useful "
                            "where it beats it.")
+        self.pause()
+
+    def report(self) -> None:
+        from rich.markup import escape
+        state = self.state()
+        msg = f"Run the radio map report on {', '.join(state.saved)}?"
+        if state.unsaved:
+            msg += f" ({', '.join(state.unsaved)} not recorded yet)"
+        if not self.q.confirm(msg, default=True).ask():
+            return
+        plan = sf.report_plan(state)
+        self.say_command(plan[0])
+        try:
+            sf.prepare_report_dir(self.config,
+                                  log=lambda m: self.console.print(f"  {escape(m)}", highlight=False))
+        except (FileNotFoundError, ValueError) as exc:
+            self.console.print(f"[red]Import failed:[/red] {escape(str(exc))}")
+            self.pause()
+            return
+        self.console.rule("Radio map report")
+        self.say_command(plan[1])
+        code = subprocess.call(plan[1].argv, stdout=subprocess.DEVNULL)
+        if code != 0:
+            self.console.print(f"[red]The report failed (exit {code}).[/red]")
+            self.pause()
+            return
+        self.view_report()
+
+    def view_report(self) -> None:
+        from rich import box
+        from rich.table import Table
+
+        state = self.state()
+        if not state.report:
+            self.console.print("No report yet: run it first.")
+            self.pause()
+            return
+        table = Table(title=f"Radio map report: {self.config.name}", title_justify="left",
+                      caption=(self.config.out_dir / "report" / "report.md").as_posix(),
+                      caption_justify="left", box=box.SIMPLE_HEAD)
+        for col in ("Point", "x, y", "Windows", "Sufficient", "Status", "Anchors heard"):
+            table.add_column(col, justify="right" if col in ("Windows", "Sufficient") else "left",
+                             no_wrap=True)
+        for r in sf.read_report(state.report):
+            status = ("[green]OK[/green]" if r.hole is None else
+                      "[red]empty[/red]" if r.hole == "empty" else "[yellow]below 30[/yellow]")
+            table.add_row(r.point, f"{r.x:g}, {r.y:g}", str(r.windows), str(r.sufficient),
+                          status, " ".join(r.heard) or "-")
+        self.console.print(table)
+        af = state.report.get("above_floor", {})
+        if af.get("rate") is not None:
+            self.console.print(f"Above -80 dBm: {100 * af['rate']:.0f} % of Anchor "
+                               f"observations; Sniper-eligible windows: "
+                               f"{100 * (af.get('sniper_eligible_rate') or 0):.0f} %.")
+        recapture = state.report.get("recapture", [])
+        if recapture and self.config.read_only:
+            self.console.print(f"[yellow]Fewer than 30 sufficient windows:[/yellow] "
+                               f"{', '.join(recapture)}. This folder is read-only: record "
+                               "them in a new Calibration session.")
+        elif recapture:
+            self.console.print(f"[yellow]Record again (fewer than 30 sufficient windows):"
+                               f"[/yellow] {', '.join(recapture)}")
+        else:
+            self.console.print("[green]Every point has 30+ sufficient windows.[/green]")
+        if not state.outputs_fresh:
+            self.console.print("[yellow]The report is older than the newest recording: "
+                               "run it again.[/yellow]")
+        self.pause()
+
+    def use_calibration(self) -> None:
+        cfg = self.config
+        holes = self.state().holes
+        msg = f"Use {cfg.name} (channel {cfg.channel}) as the Radio map for Test sessions?"
+        if holes:
+            msg += f" It still has {len(holes)} point(s) under 30 sufficient windows."
+        if not self.q.confirm(msg, default=not holes).ask():
+            return
+        sf.choose_calibration(cfg.name, cfg.out_root)
+        self.set_config(calibration_name=cfg.name)
+        self.console.print(f"[green]Test sessions now score against {cfg.name}.[/green] "
+                           f"Record them on channel {cfg.channel}.")
         self.pause()
 
 
@@ -410,23 +549,30 @@ def ask_channel(q, config: sf.SessionConfig) -> int:
     return int(answer) if answer else default
 
 
-def choose_session(q, base: sf.SessionConfig) -> Optional[str]:
-    existing = sf.list_test_sessions(base.recapture_dir)
+def choose_session(q, base: sf.SessionConfig):
+    """(name, kind) of an existing or new session, or None."""
+    existing = sf.list_sessions(base.recapture_dir)
     Choice = q.Choice
-    suggested = f"test_{base.device}_{datetime.now():%Y%m%d}"
-    choices = [Choice(f"New session ({suggested} or your own name)", "__new__")]
-    choices += [Choice(name, name) for name in existing]
-    pick = q.select("Which Test session?", choices=choices,
+    choices = [Choice("New Test session", "__new_test__"),
+               Choice("New Calibration session", "__new_calibration__")]
+    for name in existing:
+        kind = sf.infer_kind(name)
+        tag = ("Calibration, read-only" if name == sf.ACCEPTED_CALIBRATION
+               else "Calibration" if kind == "calibration" else "Test")
+        choices.append(Choice(f"{name}  ({tag})", name))
+    pick = q.select("Which session?", choices=choices,
                     default=base.name if base.name in existing else None).ask()
     if pick is None:
         return None
-    if pick == "__new__":
+    if pick.startswith("__new_"):
+        kind = pick[len("__new_"):-2]
+        suggested = (f"test_{base.device}_{datetime.now():%Y%m%d}" if kind == "test"
+                     else f"calibration_{datetime.now():%Y%m%d}")
         name = q.text("Session folder name (under data/recapture/):", default=suggested,
-                      validate=lambda t: bool(t.strip()) and all(
-                          c.isalnum() or c in "_-" for c in t.strip())
-                      or "letters, digits, _ and - only").ask()
-        return name.strip() if name else None
-    return pick
+                      validate=lambda t: sf.check_new_session_name(t, base.recapture_dir)
+                      or True).ask()
+        return (name.strip(), kind) if name else None
+    return pick, sf.infer_kind(pick)
 
 
 # --- entry point -------------------------------------------------------------------
@@ -436,10 +582,14 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap = argparse.ArgumentParser(prog="gateway.wizard", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("command", nargs="?", choices=["run", "status"], default="run")
-    ap.add_argument("--session", help="Test session folder under data/recapture/")
+    ap.add_argument("--session", help="session folder under data/recapture/")
+    ap.add_argument("--kind", choices=sf.KINDS,
+                    help="test or calibration (default: from the folder name)")
     ap.add_argument("--layout", type=Path, default=sf.TILES_LAYOUT)
     ap.add_argument("--channel", type=int,
                     help="Wi-Fi channel of the session (default: from its notes, else the last used, else 11)")
+    ap.add_argument("--calibration",
+                    help="Calibration Test sessions score against (default: the one chosen in the wizard)")
     ap.add_argument("--recapture-dir", type=Path, default=Path("data/recapture"))
     ap.add_argument("--out-root", type=Path, default=Path("out"))
     ap.add_argument("--no-chdir", action="store_true", help=argparse.SUPPRESS)
@@ -448,15 +598,16 @@ def main(argv: Optional[List[str]] = None) -> int:
     if not args.no_chdir:
         os.chdir(REPO_ROOT)   # every path here is relative to the repo root
     cfg_kwargs = {"layout": args.layout, "recapture_dir": args.recapture_dir,
-                  "out_root": args.out_root}
+                  "out_root": args.out_root,
+                  "calibration_name": args.calibration or sf.chosen_calibration(args.out_root)}
 
     if args.command == "status":
         name = pick_session_name(args, cfg_kwargs)
         if not name:
-            print("No Test session yet. Start one with: make wizard "
+            print("No session yet. Start one with: make wizard "
                   "(or uv run --extra scout --extra wizard python -m gateway.wizard)")
             return 0
-        cfg = sf.SessionConfig(name=name, **cfg_kwargs)
+        cfg = sf.SessionConfig(name=name, kind=args.kind or "", **cfg_kwargs)
         cfg.channel = args.channel or sf.default_channel(cfg)
         print(format_status(sf.read_state(cfg)))
         return 0
@@ -472,12 +623,15 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 2
     import questionary
 
-    base = sf.SessionConfig(name=args.session or "", **cfg_kwargs)
-    name = args.session or choose_session(questionary, sf.SessionConfig(
-        name=sf.last_session(args.out_root) or "", **cfg_kwargs))
-    if not name:
-        return 0
-    config = sf.SessionConfig(**{**base.__dict__, "name": name})
+    if args.session:
+        name, kind = args.session, args.kind or sf.infer_kind(args.session)
+    else:
+        last = sf.last_session(args.out_root) or ""
+        picked = choose_session(questionary, sf.SessionConfig(name=last, **cfg_kwargs))
+        if not picked:
+            return 0
+        name, kind = picked
+    config = sf.SessionConfig(name=name, kind=kind, **cfg_kwargs)
     config.channel = args.channel or ask_channel(questionary, config)
     sf.remember_session(name, args.out_root, config.channel)
     try:

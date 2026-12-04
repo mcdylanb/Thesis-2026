@@ -49,8 +49,6 @@ def _config(tmp_path: Path, name: str = "test_beacon2") -> sf.SessionConfig:
     return sf.SessionConfig(
         name=name, layout=LAYOUT, data_dir=tmp_path / "data",
         recapture_dir=tmp_path / "data" / "recapture", out_root=tmp_path / "out",
-        calibration_src=tmp_path / "data" / "recapture" / "calibration",
-        calibration_out=tmp_path / "out" / "recapture_tiles",
     )
 
 
@@ -106,7 +104,7 @@ def test_all_saved_says_score_then_results_then_stale_after_rerecord(tmp_path, l
         (cfg.out_dir / gate).mkdir()
         (cfg.out_dir / gate / "proposed.json").write_text("{}")
     state = sf.read_state(cfg, layout)
-    assert state.results_fresh
+    assert state.outputs_fresh
     assert sf.next_step(state).action == "results"
 
     # P2 recorded again later: the results no longer match.
@@ -115,7 +113,7 @@ def test_all_saved_says_score_then_results_then_stale_after_rerecord(tmp_path, l
     save_point("P2", cfg.data_dir, cfg.session_dir, layout_points(cfg.layout),
                beacon_mac=mac, replace=True)
     state = sf.read_state(cfg, layout)
-    assert not state.results_fresh
+    assert not state.outputs_fresh
     assert sf.next_step(state).action == "score"
 
 
@@ -129,7 +127,7 @@ def test_results_for_fewer_positions_are_not_fresh(tmp_path, layout):
     for gate, _ in sf.GATES:
         (cfg.out_dir / gate).mkdir()
         (cfg.out_dir / gate / "proposed.json").write_text("{}")
-    assert not sf.read_state(cfg, layout).results_fresh
+    assert not sf.read_state(cfg, layout).outputs_fresh
 
 
 # --- commands ------------------------------------------------------------------
@@ -188,7 +186,7 @@ def test_prepare_score_dir_imports_saved_points_and_copies_calibration(tmp_path,
     assert not (cfg.out_dir / "calibration" / "stale").exists()
     assert not (cfg.out_dir / "calibration" / "calibration").exists()
     state = sf.read_state(cfg, layout)
-    assert state.scored_points == ["P1"]
+    assert state.processed_points == ["P1"]
 
 
 def test_import_cli_takes_a_subset_of_points(tmp_path, layout):
@@ -298,7 +296,166 @@ def test_another_channel_than_the_calibration_is_flagged(tmp_path, layout):
     assert sf.channel_warning(cfg) is None
     cfg.channel = 1
     assert "channel change" in sf.channel_warning(cfg)
-    assert "channel 1 fixed" in sf.instructions(1)
+    assert "channel 1 fixed" in sf.instructions(cfg, layout)
     text = format_status(sf.read_state(cfg, layout))
     assert "Channel       1" in text and "differs from the Calibration" in text
     assert '--note "beacon, ch1"' in text
+
+
+# --- placement -----------------------------------------------------------------
+
+
+def test_placement_names_the_marks_around_a_test_position(layout):
+    text = sf.placement(layout, "P2")
+    assert text.startswith("Centre of the tile next to A3")
+    for mark in ("A3", "R11", "R12", "R14"):
+        assert mark in text
+    assert "0.42 m" in text and "3.5 tiles along x" in text
+
+
+def test_placement_of_a_reference_point_gives_its_neighbours(layout):
+    text = sf.placement(layout, "R04")
+    assert text.startswith("On the R04 mark")
+    assert "R03 and R05 along x" in text and "R10 and R01 along y" in text
+
+
+def test_mini_map_marks_the_target(layout):
+    m = sf.mini_map(layout, "P2")
+    assert "*P2*" in m and "P1" in m and "A4" in m and "R14" in m
+    assert sf.tile_size(layout) == 0.6
+
+
+# --- recorder ------------------------------------------------------------------
+
+
+def _send_csi(port: int, mac: str, seconds: float = 3.0) -> None:
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        end, seq = time.time() + seconds, 0
+        while time.time() < end:
+            for a in ("A1", "A2", "A3", "A4"):
+                s.sendto((make_wireless_csi_line(a, seq=seq, mac=mac) + "\n").encode(),
+                         ("127.0.0.1", port))
+            seq += 1
+            time.sleep(0.05)
+
+
+def test_recorder_starts_a_listener_and_judges_its_recording(tmp_path, layout):
+    cfg = _config(tmp_path)
+    mac = layout.devices["beacon"].mac
+    _listen_session(cfg.data_dir, "old", mac, seconds=5, mtime=time.time() - 60)
+    port = _free_udp_port()
+    rec = sf.Recorder(cfg, layout, mac, port=port)
+    rec.start()
+    try:
+        assert rec.poll().verdict == "WAITING"      # the old recording is ignored
+        time.sleep(1.5)                             # let the listener bind
+        _send_csi(port, mac)
+        deadline = time.time() + 10
+        u = rec.poll()
+        while not u.has_data and time.time() < deadline:
+            time.sleep(0.3)
+            u = rec.poll()
+        assert u.has_data and u.check is not None and not u.listener_died
+        assert u.verdict in ("KEEP RECORDING", "WEAK", "GOOD")
+        assert rec.stamp is not None and rec.stamp != "old"
+    finally:
+        rec.stop()
+    assert rec.proc.poll() is not None
+
+
+def test_recorder_reports_a_listener_that_died(tmp_path, layout):
+    cfg = _config(tmp_path)
+    port = _free_udp_port()
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as held:
+        held.bind(("0.0.0.0", port))                # the listener can't bind it
+        rec = sf.Recorder(cfg, layout, layout.devices["beacon"].mac, port=port)
+        rec.start()
+        try:
+            deadline = time.time() + 15
+            while rec.proc.poll() is None and time.time() < deadline:
+                time.sleep(0.2)
+            assert rec.poll().listener_died
+        finally:
+            rec.stop()
+
+
+# --- calibration sessions --------------------------------------------------------
+
+
+def test_calibration_session_records_the_reference_points(tmp_path, layout):
+    cfg = _config(tmp_path, "calibration_20261210")
+    assert cfg.kind == "calibration" and not cfg.read_only
+    assert cfg.out_dir == tmp_path / "out" / "recapture_calibration_20261210"
+    state = sf.read_state(cfg, layout)
+    assert state.unsaved[:3] == ["R01", "R02", "R03"] and len(state.points) == 12
+    step = sf.next_step(state)
+    assert (step.action, step.point) == ("record", "R01")
+
+
+def test_the_accepted_calibration_is_read_only(tmp_path, layout):
+    cfg = _config(tmp_path, "calibration")
+    assert cfg.read_only and cfg.out_dir == tmp_path / "out" / "recapture_tiles"
+    assert sf.next_step(sf.read_state(cfg, layout)).action == "report"
+    assert sf.check_new_session_name("calibration") is not None
+    assert sf.check_new_session_name("calibration_20261210") is None
+    assert sf.check_new_session_name("bad name") is not None
+
+
+def test_calibration_report_then_holes_then_use(tmp_path, layout):
+    from gateway.calibration_report import main as report_main
+
+    cfg = _config(tmp_path, "calibration_20261210")
+    mac = layout.devices["beacon"].mac
+    for i, p in enumerate(("R01", "R02")):
+        _listen_session(cfg.data_dir, f"c{i}", mac, t0=1_000.0 + 1_000 * i,
+                        mtime=time.time() - 600 + i)
+        save_point(p, cfg.data_dir, cfg.session_dir, layout_points(cfg.layout),
+                   beacon_mac=mac, note="beacon, ch1")
+    state = sf.read_state(cfg, layout)
+    assert sf.next_step(state).action == "record"           # R03 next
+    assert "run the radio map report now" in sf.next_step(state).advice
+
+    assert sf.prepare_report_dir(cfg, log=lambda m: None) == ["R01", "R02"]
+    cmd = sf.report_command(cfg)
+    assert report_main(cmd.argv[3:]) == 0                    # skip python -m gateway.calibration_report
+    state = sf.read_state(cfg, layout)
+    assert state.processed_points == ["R01", "R02"] and state.outputs_fresh
+    assert [r.point for r in sf.read_report(state.report)] == ["R01", "R02"]
+    assert state.holes == []
+
+    # A report flagging R02 makes "record R02 again" the next step once all are saved.
+    report = dict(state.report, recapture=["R02"])
+    report["points"]["R02"]["n_sufficient"] = 12
+    report["points"]["R02"]["hole"] = "below_30"
+    state.report = report
+    state.points = [p for p in state.points if p.saved]      # pretend all saved
+    step = sf.next_step(state)
+    assert (step.action, step.point) == ("record", "R02") and "12 sufficient" in step.advice
+
+    # Without holes, the next step is to use it as the Radio map.
+    state.report = dict(report, recapture=[])
+    assert sf.next_step(state).action == "use"
+    sf.choose_calibration(cfg.name, cfg.out_root)
+    assert sf.chosen_calibration(cfg.out_root) == "calibration_20261210"
+
+
+def test_a_test_session_scores_against_the_chosen_calibration(tmp_path, layout):
+    cfg = sf.replace(_config(tmp_path), calibration_name="calibration_20261210", channel=1)
+    assert cfg.calibration_src == tmp_path / "data" / "recapture" / "calibration_20261210"
+    assert cfg.calibration_out == tmp_path / "out" / "recapture_calibration_20261210"
+    assert "channel 11" in sf.channel_warning(cfg)           # no notes yet: 11
+    cal = cfg.calibration_config()
+    mac = layout.devices["beacon"].mac
+    _listen_session(cfg.data_dir, "c1", mac)
+    save_point("R01", cfg.data_dir, cal.session_dir, layout_points(cfg.layout),
+               beacon_mac=mac, note="beacon, ch1")
+    assert sf.channel_warning(cfg) is None                   # same channel as its Radio map
+    assert sf.default_channel(sf.replace(cfg, channel=11)) == 1
+
+
+def test_sessions_of_both_kinds_are_listed(tmp_path):
+    rd = tmp_path / "recapture"
+    for name in ("test_beacon2", "calibration", "calibration_20261210", "other"):
+        (rd / name).mkdir(parents=True)
+    assert sorted(sf.list_sessions(rd)) == ["calibration", "calibration_20261210", "test_beacon2"]
+    assert sf.list_sessions(rd, kind="test") == ["test_beacon2"]

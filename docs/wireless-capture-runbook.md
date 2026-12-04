@@ -242,6 +242,20 @@ target should have the strongest RSSI.
 
 ## 10. Check each Reference point while it records
 
+**Guided Calibration session.** `make wizard` (Windows:
+`uv run --extra scout --extra wizard python -m gateway.wizard`) ->
+"New Calibration session" (for example `calibration_20261210` under
+`data/recapture/`) does every step below for you: for each Reference point
+it shows where the mark is (its neighbouring marks and a floor map), starts
+a fresh listener, shows the live verdict, stops at `GOOD` and saves the
+point once. "Run the radio map report" imports the saved points and runs
+`gateway.calibration_report`; every point under 30 sufficient windows is
+offered for recording again while the set-up is still standing. "Use this
+Calibration for Test sessions" then makes it the Radio map that Test
+sessions score against (record those on the same channel). The accepted
+2 Dec Calibration (`data/recapture/calibration`) opens read-only: it can be
+reported on and chosen, never recorded into.
+
 During a Calibration session, start a fresh `make listen` for every point
 (so each point has its own session timestamp), then, in a second terminal:
 

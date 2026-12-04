@@ -96,6 +96,10 @@ hop (MP700 → Relay → laptop → Anchors → target) before moving on.
 6. Calibration session: `make check-point` (plain text, any terminal) shows
    per Anchor whether it hears the Beacon above -80 dBm, and says `GOOD`
    when the point can be left. See the runbook's step 10.
+7. Test session, guided: `make wizard` walks you through pre-flight checks,
+   recording and saving each Test position, scoring and the results, with
+   the arrow keys. `make status` prints where a session stands and the exact
+   commands for the next step. See the runbook's "Guided Test session".
 
 Serial fallback (Relay on USB, no hotspot): `make capture PORT=/dev/cu.usbserial-XXXX`
 (Windows: `--port COM3`). Same Capture files.
@@ -126,10 +130,12 @@ copy `gateway/devices.example.yaml`.
 
 | `make` target | PowerShell |
 |---|---|
-| `make setup` | `uv sync --extra dev --extra capture --extra viz --extra scout` |
+| `make setup` | `uv sync --extra dev --extra capture --extra viz --extra scout --extra wizard` |
 | `make test` | `uv run --extra dev --extra scout pytest` |
 | `make listen` | `uv run python scripts/relay_udp_listener.py --outdir data` |
 | `make check-point` | `uv run python -m gateway.check_point --data data` |
+| `make wizard` | `uv run --extra scout --extra wizard python -m gateway.wizard` |
+| `make status` | `uv run python -m gateway.wizard status` |
 | `make phone-ping IP=<phone-ip>` | `uv run python scripts/phone_pinger.py <phone-ip>` |
 | `make dashboard` | `uv run python scripts/live_csi_dashboard.py --data data --anchor A1` |
 | `make replay FILE=data/A1_x.csv` | `uv run python scripts/live_csi_dashboard.py --file data/A1_x.csv --from-start --replay-rate 6` |

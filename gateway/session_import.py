@@ -181,6 +181,9 @@ def main(argv=None) -> int:
     ap.add_argument("--layout", type=Path, default=Path("layouts/techhub_default.yaml"))
     ap.add_argument("--session", default="calibration",
                     help='"test" imports Test positions instead of Reference points')
+    ap.add_argument("--points", nargs="+", metavar="POINT",
+                    help="import only these points (default: every point of the "
+                         "session kind), e.g. --points P1 P4 for a partial Test day")
     ap.add_argument("--at", nargs="+", default=[], metavar="FOLDER=POINT",
                     help="a folder recorded on another point's mark, e.g. P1=R04")
     ap.add_argument("--device",
@@ -193,7 +196,7 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
 
     truth = import_session(args.src, load_layout(args.layout), args.out,
-                           session=args.session,
+                           session=args.session, points=args.points,
                            trim=None if args.untrimmed else DEFAULT_TRIM,
                            device=args.device,
                            at=dict(pair.split("=", 1) for pair in args.at))

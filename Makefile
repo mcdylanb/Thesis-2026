@@ -35,12 +35,12 @@ TRUTH   ?=
 DEMO_LAYOUT ?= layouts/demo_tiles_6x5.yaml
 FILE    ?= $(lastword $(sort $(wildcard $(DATA)/$(ANCHOR)_*.csv)))
 
-.PHONY: help setup test synth sim import-session calibration-report trim-ablation calibration-plots layout-search eval eval-real eval-baseline eval-scout preprocess listen check-point save-point clean-session demo-viz phone-ping capture dashboard replay thesis clean
+.PHONY: help setup test synth sim import-session calibration-report trim-ablation calibration-plots layout-search eval eval-real eval-baseline eval-scout preprocess wizard status listen check-point save-point clean-session demo-viz phone-ping capture dashboard replay thesis clean
 
 help:
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
 
-setup: ## Create .venv with dev+capture+viz+scout extras | win: uv sync --extra dev --extra capture --extra viz --extra scout
+setup: ## Create .venv with dev+capture+viz+scout+wizard extras | win: uv sync --extra dev --extra capture --extra viz --extra scout --extra wizard
 	$(UV) sync --extra dev --extra capture --extra viz --extra scout
 
 test: ## Run the pytest suite                      | win: uv run --extra dev --extra scout pytest
@@ -72,8 +72,8 @@ layout-search: ## Anchor layouts vs the REAL fitted signal fade | win: uv run py
 eval: sim ## k-NN, Scout and proposed side by side   | win: run the sim line, then uv run --extra scout python -m gateway.sniper --sim sim_data --layout layouts/techhub_default.yaml --out out/eval --min-stability 0
 	$(RUN) --extra scout python -m gateway.sniper --sim $(SIM) --layout $(LAYOUT) --out out/eval --min-stability $(SIM_MIN_STABILITY)
 
-eval-real: ## k-NN, Scout and proposed on REAL/calibration + REAL/test | win: uv run --extra scout python -m gateway.sniper --sim out/recapture_tiles --layout layouts/techhub_tiles_5x5.yaml --out out/recapture_tiles/eval
-	$(RUN) --extra scout python -m gateway.sniper --sim $(REAL) --layout $(LAYOUT) --out $(REAL)/eval $(if $(MIN_STABILITY),--min-stability $(MIN_STABILITY))
+eval-real: ## k-NN, Scout and proposed on REAL/calibration + REAL/test (MIN_STABILITY=0 -> REAL/eval_gate0) | win: uv run --extra scout python -m gateway.sniper --sim out/recapture_tiles --layout layouts/techhub_tiles_5x5.yaml --out out/recapture_tiles/eval
+	$(RUN) --extra scout python -m gateway.sniper --sim $(REAL) --layout $(LAYOUT) --out $(REAL)/eval$(if $(MIN_STABILITY),_gate$(MIN_STABILITY)) $(if $(MIN_STABILITY),--min-stability $(MIN_STABILITY))
 
 eval-baseline: sim ## k-NN baseline on simulated data            | win: run the sim line, then uv run python -m gateway.evaluate --sim sim_data --layout layouts/techhub_default.yaml --out out/eval
 	$(RUN) python -m gateway.evaluate --sim $(SIM) --layout $(LAYOUT) --out out/eval
@@ -83,6 +83,12 @@ eval-scout: sim ## MDN Scout next to the k-NN baseline      | win: run the sim l
 
 preprocess: ## Windows+features from captures in DATA  | win: uv run python -m gateway --in data --out out/windows.jsonl --summary
 	$(RUN) python -m gateway --in $(DATA) --out $(OUT) --summary
+
+wizard: ## Guided session: checks, record, save, score (arrow keys) | win: uv run --extra scout --extra wizard python -m gateway.wizard
+	$(RUN) --extra scout --extra wizard python -m gateway.wizard
+
+status: ## Where is this session, and what to run next | win: uv run python -m gateway.wizard status
+	$(RUN) python -m gateway.wizard status
 
 listen: ## Wireless: land the Relay's UDP stream   | win: uv run python scripts/relay_udp_listener.py --outdir data
 	$(RUN) python scripts/relay_udp_listener.py --bind-ip $(BIND_IP) --port $(UDP_PORT) --outdir $(DATA)

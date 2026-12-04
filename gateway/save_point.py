@@ -164,7 +164,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     help="where make listen writes (default: data)")
     ap.add_argument("--session", type=Path, default=Path("data/recapture/calibration"),
                     help="session folder the point folders go in")
-    ap.add_argument("--layout", type=Path, default=Path("layouts/techhub_trial_4p8.yaml"))
+    ap.add_argument("--layout", type=Path, default=Path("layouts/techhub_tiles_5x5.yaml"))
     ap.add_argument("--anchors", type=int, default=4, help="Anchors expected (default 4)")
     ap.add_argument("--replace", action="store_true",
                     help="point re-recorded: move the old folder to _superseded/")

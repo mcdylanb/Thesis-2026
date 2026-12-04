@@ -1,7 +1,7 @@
 """Live point checker for a Calibration session (#50).
 
     make check-point                          # newest `make listen` session in data/
-    python -m gateway.check_point --data data --layout layouts/techhub_trial_4p8.yaml
+    python -m gateway.check_point --data data --layout layouts/techhub_tiles_5x5.yaml
     python -m gateway.check_point --data out/techhub/calibration/p56 --once   # replay a point
 
 While the Beacon sits on a Reference point, tails the newest Capture of every
@@ -57,7 +57,7 @@ from gateway.windowing import assign_windows, is_sufficient
 # The pipeline's defaults, read from its own config so the two stay in step.
 PIPELINE = PreprocessConfig(inputs=[], out=Path("unused"))
 SPAN_S = 30.0
-DEFAULT_LAYOUT = Path("layouts/techhub_trial_4p8.yaml")
+DEFAULT_LAYOUT = Path("layouts/techhub_tiles_5x5.yaml")
 EVERY_S = 3.0
 CAPTURE_NAME = re.compile(r"^(A\d+)_(.+)\.csv$")  # make listen: <Anchor>_<stamp>.csv
 

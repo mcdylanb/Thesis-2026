@@ -250,7 +250,8 @@ make check-point         # Windows: uv run python -m gateway.check_point --data 
 ```
 
 Every 3 s it shows each Anchor's Beacon signal over the last 30 s and a
-verdict for the point (layout: `layouts/techhub_trial_4p8.yaml`):
+verdict for the point (layout: `layouts/techhub_tiles_5x5.yaml` by default; pass
+`--layout` for another):
 
 | Verdict | Meaning | Do |
 |---|---|---|
@@ -296,6 +297,24 @@ the rest of the session is recorded (#53).
 
 ### 10b. Test positions and scoring (5 x 5-tile layout)
 
+**Guided Test session (Beacon).** Instead of typing the steps below, run
+
+```sh
+make wizard          # Windows: uv run --extra scout --extra wizard python -m gateway.wizard
+```
+
+and pick a session folder (for example `test_beacon2` under
+`data/recapture/`). The menu moves with the arrow keys and offers the next
+step first: instructions, pre-flight checks (laptop IP, TP-Link, Relay
+heartbeats, layout MAC), then for each Test position a fresh listener, the
+live `check_point` verdict and a save at `GOOD`, then import + score (only
+the positions saved so far, both stability gates) and a results table next
+to the error of guessing the middle. It prints the equivalent command for
+everything it runs. `make status` (`uv run python -m gateway.wizard status`)
+prints where a session stands and the commands for the next step without
+the menu. Sessions that need `AT=` (saved under one name, recorded on
+another mark) are still imported by hand as below.
+
 The 2026-12-02 Calibration session was recorded on 5 x 5 tiles
 (`layouts/techhub_tiles_5x5.yaml`, now `save-point`'s default). Its Test
 positions are the centres of the four corner tiles inside the Anchor square:
@@ -324,7 +343,8 @@ make eval-real REAL=out/recapture_tiles LAYOUT=layouts/techhub_tiles_5x5.yaml
 make eval-real REAL=out/recapture_tiles LAYOUT=layouts/techhub_tiles_5x5.yaml MIN_STABILITY=0   # Sniper without the stability gate
 ```
 
-Results go to `out/recapture_tiles/eval/`.
+Results go to `out/recapture_tiles/eval/` (with `MIN_STABILITY=0`:
+`out/recapture_tiles/eval_gate0/`, so the two runs no longer overwrite each other).
 
 A Trial saved under one name but recorded on another point's mark: pass
 `AT="P1=R04 P2=R13"` to `import-session`. It keeps the folder name and

@@ -42,16 +42,19 @@ UDP_PORT = 5555
 # Scored twice: at ADR-0002's stability gate, and without it (Sniper always on).
 GATES: Tuple[Tuple[str, float], ...] = (("eval_gate0.6", 0.6), ("eval_gate0", 0.0))
 MAC_RE = re.compile(r"^[0-9a-f]{2}(:[0-9a-f]{2}){5}$")
+CALIBRATION_CHANNEL = 11     # the 2 Dec Calibration (Radio map) was recorded on 11
+CHANNEL_NOTE = re.compile(r"\bch\s?(\d{1,2})\b", re.IGNORECASE)
 
 INSTRUCTIONS = """\
 Before you record (runbook steps 2-9, docs/wireless-capture-runbook.md):
 
-  1. TP-Link MP700 on, 2.4 GHz channel 11 fixed (not Auto), AP isolation off.
+  1. TP-Link MP700 on, 2.4 GHz channel {channel} fixed (not Auto), AP isolation off.
   2. Laptop on TP-Link_40F1 at 192.168.0.197 (manual IP), VPN off,
      network profile Private, Python allowed through the firewall.
   3. Relay powered; its Serial Monitor closed.
-  4. Anchors A1-A4 on their stands, on power banks, all on channel 11.
-  5. Beacon on, channel 11, its MAC under `beacon:` in the layout.
+  4. Anchors A1-A4 on their stands, on power banks, all on channel {channel}
+     (`WIFI_CHANNEL` in the Anchor firmware; the Relay follows the TP-Link).
+  5. Beacon on, channel {channel}, its MAC under `beacon:` in the layout.
 
 For every Test position:
 
@@ -71,6 +74,7 @@ Test positions, 3 Trials each, is what ADR-0003 asks for a thesis result.
 class SessionConfig:
     """Every path of one Test session, so each step uses the same names."""
     name: str                                       # e.g. test_beacon2
+    channel: int = CALIBRATION_CHANNEL              # Wi-Fi channel of this session
     layout: Path = TILES_LAYOUT
     device: str = "beacon"
     data_dir: Path = Path("data")
@@ -88,6 +92,34 @@ class SessionConfig:
         """test_beacon2 -> out/recapture_beacon2 (the runbook's naming)."""
         stem = self.name[len("test_"):] if self.name.startswith("test_") else self.name
         return Path(self.out_root) / f"recapture_{stem}"
+
+
+def instructions(channel: int) -> str:
+    return INSTRUCTIONS.format(channel=channel)
+
+
+def channel_warning(config: "SessionConfig") -> Optional[str]:
+    """A session on another channel than the Radio map's carries a channel
+    change into its results (as the 2 Dec phone Trials on channel 6 did)."""
+    if config.channel == CALIBRATION_CHANNEL:
+        return None
+    return (f"Channel {config.channel} differs from the Calibration's channel "
+            f"{CALIBRATION_CHANNEL}: the results include a channel change; "
+            "state it next to the numbers.")
+
+
+def session_channel(session_dir: Path) -> Optional[int]:
+    """The channel written in the session's newest field note (`ch1`, `ch 11`)."""
+    log = Path(session_dir) / LOG_NAME
+    if not log.exists():
+        return None
+    with open(log, newline="") as fh:
+        rows = list(csv.DictReader(fh))
+    for row in reversed(rows):
+        m = CHANNEL_NOTE.search(row.get("note") or "")
+        if m:
+            return int(m.group(1))
+    return None
 
 
 # --- state ---------------------------------------------------------------------
@@ -276,7 +308,7 @@ def next_commands(state: SessionState) -> List[Command]:
     step, cfg = next_step(state), state.config
     if step.action == "record":
         return [listen_command(cfg), check_command(cfg),
-                save_command(cfg, step.point, note=f"{cfg.device}, ch11",
+                save_command(cfg, step.point, note=f"{cfg.device}, ch{cfg.channel}",
                              force=cfg.device != "beacon")]
     if step.action == "score":
         return score_plan(state)
@@ -554,18 +586,36 @@ def listener_status(log_path: Path) -> str:
 # --- remembering the last session ----------------------------------------------
 
 
-def last_session(out_root: Path = Path("out")) -> Optional[str]:
-    f = Path(out_root) / "wizard_last.json"
+def _last(out_root: Path) -> dict:
     try:
-        return json.loads(f.read_text()).get("session")
+        return json.loads((Path(out_root) / "wizard_last.json").read_text())
     except (OSError, ValueError):
-        return None
+        return {}
 
 
-def remember_session(name: str, out_root: Path = Path("out")) -> None:
+def last_session(out_root: Path = Path("out")) -> Optional[str]:
+    return _last(out_root).get("session")
+
+
+def last_channel(out_root: Path = Path("out")) -> Optional[int]:
+    ch = _last(out_root).get("channel")
+    return int(ch) if ch else None
+
+
+def remember_session(name: str, out_root: Path = Path("out"),
+                     channel: Optional[int] = None) -> None:
     f = Path(out_root) / "wizard_last.json"
     f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text(json.dumps({"session": name}))
+    data = {"session": name}
+    if channel is not None:
+        data["channel"] = channel
+    f.write_text(json.dumps(data))
+
+
+def default_channel(config: SessionConfig) -> int:
+    """This session's channel from its notes, else the last one used, else 11."""
+    return (session_channel(config.session_dir) or last_channel(config.out_root)
+            or CALIBRATION_CHANNEL)
 
 
 def list_test_sessions(recapture_dir: Path = Path("data/recapture")) -> List[str]:

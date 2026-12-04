@@ -40,6 +40,7 @@ def format_status(state: sf.SessionState) -> str:
     lines = [
         f"Test session  {cfg.name}   ({cfg.session_dir.as_posix()}, layout {cfg.layout.as_posix()})",
         f"Results       {cfg.out_dir.as_posix()}",
+        f"Channel       {cfg.channel}",
         "",
         f"{'':4}{'Position':<10}{'x, y (m)':<12}{'saved':<21}{'Anchors':<8}note",
     ]
@@ -52,6 +53,9 @@ def format_status(state: sf.SessionState) -> str:
         scored = ", ".join(state.scored_points) or "none"
         fresh = "up to date" if state.results_fresh else "not up to date"
         lines += ["", f"Scored positions: {scored} ({fresh})"]
+    warning = sf.channel_warning(cfg)
+    if warning:
+        lines += ["", f"Note: {warning}"]
     step = sf.next_step(state)
     lines += ["", f"Next: {step.advice}"]
     cmds = sf.next_commands(state)
@@ -119,10 +123,14 @@ class Wizard:
         self.console.clear()
         self.console.print(Panel(
             table,
-            title=f"[bold]Test session {cfg.name}[/bold]  ({cfg.device}, {cfg.layout.name})",
+            title=f"[bold]Test session {cfg.name}[/bold]  ({cfg.device}, channel "
+                  f"{cfg.channel}, {cfg.layout.name})",
             subtitle=f"saved in {cfg.session_dir.as_posix()}  |  results in {cfg.out_dir.as_posix()}",
         ))
         self.console.print(f"Scored: {scored} ({res})")
+        warning = sf.channel_warning(cfg)
+        if warning:
+            self.console.print(f"[yellow]{warning}[/yellow]")
         self.console.print(f"[bold cyan]Next:[/bold cyan] {step.advice}\n")
 
     # the menu --------------------------------------------------------------------
@@ -160,6 +168,7 @@ class Wizard:
         choices.append(Choice("View results", "results",
                               disabled=None if has_results else "score first"))
         choices.append(Choice("Show the commands for the next step", "commands"))
+        choices.append(Choice(f"Change the Wi-Fi channel (now {self.config.channel})", "channel"))
         choices.append(Choice("Switch / start another session", "session"))
         choices.append(Choice("Quit", "quit"))
         if first and not state.saved:
@@ -187,14 +196,20 @@ class Wizard:
         elif pick == "session":
             name = choose_session(self.q, self.config)
             if name:
-                self.config = sf.SessionConfig(**{**self.config.__dict__, "name": name})
-                sf.remember_session(name, self.config.out_root)
+                cfg = sf.SessionConfig(**{**self.config.__dict__, "name": name})
+                self.config = sf.SessionConfig(**{**cfg.__dict__,
+                                                  "channel": ask_channel(self.q, cfg)})
+                sf.remember_session(name, self.config.out_root, self.config.channel)
+        elif pick == "channel":
+            self.config = sf.SessionConfig(**{**self.config.__dict__,
+                                              "channel": ask_channel(self.q, self.config)})
+            sf.remember_session(self.config.name, self.config.out_root, self.config.channel)
 
     # steps -----------------------------------------------------------------------
 
     def instructions(self) -> None:
         from rich.panel import Panel
-        self.console.print(Panel(sf.INSTRUCTIONS, title="Instructions"))
+        self.console.print(Panel(sf.instructions(self.config.channel), title="Instructions"))
         self.pause()
 
     def preflight(self) -> None:
@@ -206,7 +221,7 @@ class Wizard:
                     None: "[yellow]??  [/yellow]"}[r.ok]
             self.console.print(f"  {icon} {r.name}: {r.detail}", highlight=False)
         self.console.print("\nCheck by eye (the wizard can't detect these):")
-        for item in ("TP-Link, Relay, Anchors and Beacon all on channel 11",
+        for item in (f"TP-Link, Relay, Anchors and Beacon all on channel {self.config.channel}",
                      "Anchors on their stands, powered, Serial Monitors closed",
                      "Beacon on and its MAC is the layout's `beacon:`"):
             self.console.print(f"  [ ] {item}")
@@ -307,7 +322,7 @@ class Wizard:
             self.console.print("Not saved. The raw files stay in data/.")
             self.pause()
             return
-        default_note = f"{self.config.device}, ch11" + ("" if verdict == "GOOD" else f", {verdict}")
+        default_note = f"{self.config.device}, ch{self.config.channel}" + ("" if verdict == "GOOD" else f", {verdict}")
         note = self.q.text("Field note for points_log.csv:", default=default_note).ask() or ""
         force = pick == "force" or self.config.device != "beacon"
         self.say_command(sf.save_command(self.config, point, note, replace, force))
@@ -385,6 +400,16 @@ class Wizard:
         self.pause()
 
 
+def ask_channel(q, config: sf.SessionConfig) -> int:
+    """The session's Wi-Fi channel; defaults to what its notes say."""
+    default = sf.default_channel(config)
+    answer = q.text("Wi-Fi channel the TP-Link, Anchors and Beacon are on (1-13):",
+                    default=str(default),
+                    validate=lambda t: (t.strip().isdigit() and 1 <= int(t) <= 13)
+                    or "a channel from 1 to 13").ask()
+    return int(answer) if answer else default
+
+
 def choose_session(q, base: sf.SessionConfig) -> Optional[str]:
     existing = sf.list_test_sessions(base.recapture_dir)
     Choice = q.Choice
@@ -413,6 +438,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("command", nargs="?", choices=["run", "status"], default="run")
     ap.add_argument("--session", help="Test session folder under data/recapture/")
     ap.add_argument("--layout", type=Path, default=sf.TILES_LAYOUT)
+    ap.add_argument("--channel", type=int,
+                    help="Wi-Fi channel of the session (default: from its notes, else the last used, else 11)")
     ap.add_argument("--recapture-dir", type=Path, default=Path("data/recapture"))
     ap.add_argument("--out-root", type=Path, default=Path("out"))
     ap.add_argument("--no-chdir", action="store_true", help=argparse.SUPPRESS)
@@ -429,7 +456,9 @@ def main(argv: Optional[List[str]] = None) -> int:
             print("No Test session yet. Start one with: make wizard "
                   "(or uv run --extra scout --extra wizard python -m gateway.wizard)")
             return 0
-        print(format_status(sf.read_state(sf.SessionConfig(name=name, **cfg_kwargs))))
+        cfg = sf.SessionConfig(name=name, **cfg_kwargs)
+        cfg.channel = args.channel or sf.default_channel(cfg)
+        print(format_status(sf.read_state(cfg)))
         return 0
 
     try:
@@ -448,8 +477,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         name=sf.last_session(args.out_root) or "", **cfg_kwargs))
     if not name:
         return 0
-    sf.remember_session(name, args.out_root)
     config = sf.SessionConfig(**{**base.__dict__, "name": name})
+    config.channel = args.channel or ask_channel(questionary, config)
+    sf.remember_session(name, args.out_root, config.channel)
     try:
         return Wizard(config).run()
     except KeyboardInterrupt:

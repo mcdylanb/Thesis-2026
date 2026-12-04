@@ -275,3 +275,30 @@ def test_relay_check_reports_silence_and_a_busy_port():
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as held:
         held.bind(("127.0.0.1", port))
         assert sf.check_relay(port=port, seconds=0.5, bind_ip="127.0.0.1").ok is None
+
+
+# --- channel -------------------------------------------------------------------
+
+
+def test_channel_comes_from_the_notes_then_the_last_used(tmp_path, layout):
+    cfg = _config(tmp_path)
+    assert sf.default_channel(cfg) == 11                 # nothing known yet
+    sf.remember_session(cfg.name, cfg.out_root, channel=6)
+    assert sf.default_channel(cfg) == 6                  # last used
+    mac = layout.devices["beacon"].mac
+    _listen_session(cfg.data_dir, "s1", mac)
+    save_point("P1", cfg.data_dir, cfg.session_dir, layout_points(cfg.layout),
+               beacon_mac=mac, note="beacon, ch1")
+    assert sf.session_channel(cfg.session_dir) == 1
+    assert sf.default_channel(cfg) == 1                  # the session's own notes win
+
+
+def test_another_channel_than_the_calibration_is_flagged(tmp_path, layout):
+    cfg = _config(tmp_path)
+    assert sf.channel_warning(cfg) is None
+    cfg.channel = 1
+    assert "channel change" in sf.channel_warning(cfg)
+    assert "channel 1 fixed" in sf.instructions(1)
+    text = format_status(sf.read_state(cfg, layout))
+    assert "Channel       1" in text and "differs from the Calibration" in text
+    assert '--note "beacon, ch1"' in text
